@@ -1,0 +1,40 @@
+.sync-hub-log .sync-hub-log-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.sync-hub-log .dropdown {
+  max-width: 100%;
+}
+
+.sync-hub-log .sync-hub-log-empty,
+.sync-hub-log .sync-hub-log-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.sync-hub-log .sync-hub-log-entries {
+  list-style: none;
+  margin: var(--size-4-3) 0 0;
+  padding: 0;
+}
+
+.sync-hub-log .sync-hub-log-entry {
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+  padding-block: var(--size-4-2);
+  user-select: text;
+}
+
+.sync-hub-log .sync-hub-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--size-4-2);
+}
+
+.sync-hub-log .sync-hub-log-error {
+  color: var(--text-error);
+}
