@@ -108,7 +108,7 @@ function DialogShell({
         )}
       </div>
     </div>,
-    document.body,
+    document.querySelector(".sync-hub-workspace") ?? document.body,
   );
 }
 

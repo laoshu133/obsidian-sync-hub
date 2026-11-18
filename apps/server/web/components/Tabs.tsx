@@ -44,7 +44,7 @@ function CloseUnsavedDialog({ path, onClose, onRemove }: { path: string; onClose
         </div>
       </div>
     </div>,
-    document.body,
+    document.querySelector(".sync-hub-workspace") ?? document.body,
   );
 }
 
