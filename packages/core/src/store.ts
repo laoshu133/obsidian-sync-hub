@@ -50,7 +50,7 @@ export class VaultDocuments {
     const state = this.documents.get(input.path);
     if (!state) return null;
     const nextVersion = state.doc.oplogVersion();
-    if (nextVersion.compare(state.version) === 0) return null;
+    if (!input.initialize && nextVersion.compare(state.version) === 0) return null;
     const update = state.doc.export({ mode: "update", from: state.version });
     state.version = nextVersion;
     return { ...input, kind: "text", payload: encodeBase64(update) };
