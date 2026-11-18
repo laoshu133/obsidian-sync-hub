@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { normalizeVaultPath } from "@sync-hub/protocol";
 import { apiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import { exchange } from "@/lib/sync";
-import { assertVaultAccess, listVaultFiles } from "@/lib/vault";
+import { createWebEvent, saveWebText } from "@/lib/edit";
+import { commitVaultEvents } from "@/lib/sync";
+import { assertVaultAccess, listActiveFiles, listVaultFiles } from "@/lib/vault";
+import { loadVaultEvents } from "@/lib/vault-history";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -23,14 +24,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const body = await request.json();
     const path = normalizeVaultPath(String(body.path ?? ""));
     if (!/\.md$/i.test(path)) throw new Error("New notes must use the .md extension");
-    if ((await listVaultFiles(id)).some((file) => file.path === path)) throw new Error("File already exists");
-    const result = await exchange(id, {
-      vault: id,
-      deviceId: "web",
-      cursor: 0,
-      events: [{ eventId: randomUUID(), deviceId: "web", sequence: Date.now() % 2147483647, operation: "delete", path }],
-    });
-    if (result.accepted.length !== 1) throw new Error("Could not create note");
+    if (body.content !== undefined && typeof body.content !== "string") throw new Error("Invalid note content");
+    await saveWebText(id, path, body.content ?? "", { create: true });
     return NextResponse.json({ path });
   } catch (error) { return apiError(error); }
 }
@@ -41,13 +36,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { id } = await params;
     await assertVaultAccess(id, user.username);
     const path = normalizeVaultPath(new URL(request.url).searchParams.get("path") ?? "");
-    const result = await exchange(id, {
-      vault: id,
-      deviceId: "web",
-      cursor: 0,
-      events: [{ eventId: randomUUID(), deviceId: "web", sequence: Date.now() % 2147483647, operation: "delete", path }],
-    });
-    if (result.accepted.length !== 1) throw new Error("Could not delete file");
+    await commitVaultEvents(id, async (tx) => listActiveFiles(await loadVaultEvents(tx, id))
+      .filter((file) => file.path === path || file.path.startsWith(`${path}/`))
+      .map((file) => createWebEvent("delete", file.path)));
     return NextResponse.json({ deleted: true });
   } catch (error) { return apiError(error); }
 }

@@ -34,7 +34,7 @@ export const apiKeys = pgTable("api_keys", {
 });
 
 export const syncEvents = pgTable("sync_events", {
-  cursor: bigint("cursor", { mode: "number" }).primaryKey(),
+  cursor: bigint("cursor", { mode: "number" }).notNull(),
   vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
   eventId: text("event_id").notNull(),
   deviceId: text("device_id").notNull(),
@@ -50,7 +50,7 @@ export const syncEvents = pgTable("sync_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("sync_event_id").on(table.vaultName, table.eventId),
-  index("sync_vault_cursor").on(table.vaultName, table.cursor),
+  primaryKey({ columns: [table.vaultName, table.cursor] }),
 ]);
 
 export const snapshots = pgTable("snapshots", {

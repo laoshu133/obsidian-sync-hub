@@ -1,13 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { LoroDoc } from "loro-crdt";
 import { encodeBase64, normalizeVaultPath } from "@sync-hub/protocol";
 import { apiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import { exchange } from "@/lib/sync";
-import { assertVaultAccess, readVaultAttachment, readVaultFile } from "@/lib/vault";
-
-let sequence = 0;
+import { createWebEvent } from "@/lib/edit";
+import { commitVaultEvents } from "@/lib/sync";
+import { assertVaultAccess, listActiveFiles } from "@/lib/vault";
+import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "@/lib/vault-history";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,17 +14,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     await assertVaultAccess(id, user.username);
     const { operation, path: rawPath, target: rawTarget } = await request.json();
     const path = normalizeVaultPath(String(rawPath ?? ""));
-    if (operation === "copy") {
-      const target = normalizeVaultPath(String(rawTarget ?? ""));
-      const existing = await readVaultFile(id, path).catch(() => null);
-      const doc = new LoroDoc();
-      if (existing) doc.getText("content").insert(0, existing.content);
-      const event = { eventId: randomUUID(), deviceId: "web", sequence: ++sequence, operation: "upsert" as const, path: target, kind: existing ? "text" as const : "binary" as const, payload: existing ? encodeBase64(doc.export({ mode: "update" })) : (await readVaultAttachment(id, path)).hash };
-      await exchange(id, { vault: id, deviceId: "web", cursor: 0, events: [event] });
-    } else if (operation === "rename") {
-      const target = normalizeVaultPath(String(rawTarget ?? ""));
-      await exchange(id, { vault: id, deviceId: "web", cursor: 0, events: [{ eventId: randomUUID(), deviceId: "web", sequence: ++sequence, operation: "rename", path: target, oldPath: path }] });
-    } else throw new Error("Unsupported file operation");
+    const target = normalizeVaultPath(String(rawTarget ?? ""));
+    if (target === path || target.startsWith(`${path}/`)) throw new Error("Choose a different destination");
+
+    await commitVaultEvents(id, async (tx) => {
+      const events = await loadVaultEvents(tx, id);
+      const files = listActiveFiles(events);
+      if (files.some((file) => file.path === target || file.path.startsWith(`${target}/`) || target.startsWith(`${file.path}/`))) {
+        throw new Error("The destination already exists");
+      }
+
+      if (operation === "rename") {
+        const sources = files.filter((file) => file.path === path || file.path.startsWith(`${path}/`));
+        if (!sources.length) throw new Error("NOT_FOUND");
+        return sources.map((file) => ({ ...createWebEvent("rename", target + file.path.slice(path.length)), oldPath: file.path }));
+      }
+      if (operation !== "copy") throw new Error("Unsupported file operation");
+
+      const history = fileHistory(events, path);
+      const source = latestContent(history);
+      if (!source?.payload) throw new Error("NOT_FOUND");
+      const base = createWebEvent("upsert", target);
+      if (source.kind === "binary") return [{ ...base, kind: "binary", payload: source.payload }];
+
+      const doc = loadTextDocument(fileHistory(events, target));
+      const from = doc.oplogVersion();
+      const content = loadTextDocument(history).getText("content").toString();
+      const text = doc.getText("content");
+      if (text.length) text.delete(0, text.length);
+      if (content) text.insert(0, content);
+      return [{ ...base, kind: "text", payload: encodeBase64(doc.export({ mode: "update", from })) }];
+    });
     return NextResponse.json({ ok: true });
   } catch (error) { return apiError(error); }
 }

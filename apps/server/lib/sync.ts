@@ -2,27 +2,37 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { ExchangeRequest, ExchangeResponse, StoredSyncEvent, SyncEvent } from "@sync-hub/protocol";
 import { getDb } from "./db.js";
 import { snapshots, syncEvents, vaults } from "./schema.js";
-import { LoroDoc } from "loro-crdt";
-import { decodeBase64 } from "@sync-hub/protocol";
-import { createHash } from "node:crypto";
+import { fileHistory, loadTextDocument, loadVaultEvents } from "./vault-history.js";
 
 const realtime = globalThis as unknown as { syncHubNotify?: (vaultId: string) => void };
 
 export async function exchange(vaultName: string, input: ExchangeRequest): Promise<ExchangeResponse> {
-  const db = getDb();
-  const accepted = await db.transaction(async (tx) => {
-    await tx.execute(sql`select full_name from vaults where full_name = ${vaultName} for update`);
-    const [vault] = await tx.select().from(vaults).where(eq(vaults.fullName, vaultName)).limit(1);
-    const days = vault?.retentionDays ?? 30;
+  const accepted = await commitVaultEvents(vaultName, (_tx, nextCursor) => {
+    if (input.cursor >= nextCursor) throw new Error("Device cursor is ahead of this server. Check the vault and server backup.");
+    return input.events;
+  });
+  return pull(vaultName, input.cursor, accepted, input.events.map((event) => event.eventId).filter((id) => !accepted.includes(id)));
+}
+
+type VaultTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+export async function commitVaultEvents(
+  vaultName: string,
+  prepare: (tx: VaultTransaction, nextCursor: number) => SyncEvent[] | Promise<SyncEvent[]>,
+): Promise<string[]> {
+  const accepted = await getDb().transaction(async (tx) => {
+    const { rows: [vault] } = await tx.execute<{ retention_days: number; next_cursor: string }>(
+      sql`select retention_days, next_cursor from vaults where full_name = ${vaultName} for update`,
+    );
+    if (!vault) throw new Error("NOT_FOUND");
+    const days = vault.retention_days;
+    const events = await prepare(tx, Number(vault.next_cursor));
     const ids: string[] = [];
-    for (const event of input.events) {
+    for (const event of events) {
       let payload = event.payload;
-      if (payload && event.kind === "text") {
-        const [same] = await tx.select({ eventId: syncEvents.eventId }).from(syncEvents).where(and(eq(syncEvents.vaultName, vaultName), eq(syncEvents.path, event.path), sql`${syncEvents.payload} = ${payload}`)).limit(1);
-        if (same) { ids.push(event.eventId); continue; }
-      }
       if (event.initialize && event.kind === "text" && event.operation === "upsert") {
-        const [first] = await tx.select().from(syncEvents).where(and(eq(syncEvents.vaultName, vaultName), eq(syncEvents.path, event.path), eq(syncEvents.operation, "upsert"))).limit(1);
+        const history = fileHistory(await loadVaultEvents(tx, vaultName), event.path);
+        const first = history.find((entry) => entry.operation === "upsert" && entry.kind === "text");
         if (first?.payload) payload = first.payload;
       }
       const result = await tx.insert(syncEvents).values({
@@ -43,9 +53,8 @@ export async function exchange(vaultName: string, input: ExchangeRequest): Promi
       if (result[0]) {
         await tx.update(vaults).set({ nextCursor: sql`${vaults.nextCursor} + 1` }).where(eq(vaults.fullName, vaultName));
         if (event.kind === "text" && payload) {
-          const doc = new LoroDoc();
-          const previous = await tx.select().from(syncEvents).where(and(eq(syncEvents.vaultName, vaultName), eq(syncEvents.path, event.path), eq(syncEvents.kind, "text"))).orderBy(asc(syncEvents.cursor));
-          for (const row of previous) if (row.payload) doc.import(decodeBase64(row.payload));
+          const history = fileHistory(await loadVaultEvents(tx, vaultName), event.path);
+          const doc = loadTextDocument(history);
           await tx.insert(snapshots).values({ vaultName, path: event.path, content: doc.getText("content").toString(), version: event.eventId });
         } else if (event.kind === "binary" && payload) {
           await tx.insert(snapshots).values({ vaultName, path: event.path, blobHash: payload, version: event.eventId });
@@ -57,7 +66,7 @@ export async function exchange(vaultName: string, input: ExchangeRequest): Promi
     return ids;
   });
   if (accepted.length) realtime.syncHubNotify?.(vaultName);
-  return pull(vaultName, input.cursor, accepted, input.events.map((event) => event.eventId).filter((id) => !accepted.includes(id)));
+  return accepted;
 }
 
 export async function pull(vaultName: string, cursor: number, accepted: string[] = [], duplicate: string[] = []): Promise<ExchangeResponse> {

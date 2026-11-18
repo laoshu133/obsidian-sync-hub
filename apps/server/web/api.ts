@@ -157,7 +157,7 @@ export const filesApi = {
   },
   // Con `baseVersion`, lanza ConflictError si la nota ha cambiado en el servidor desde entonces
   writeFile: (filePath: string, content: string, baseVersion?: string): Promise<{ version: string }> =>
-    post<{ version: string }>(syncUrl('/file'), { path: filePath, content }),
+    post<{ version: string }>(syncUrl('/file'), { path: filePath, content, baseVersion }),
   deleteFile: (filePath: string) => request(syncUrl(`/files?path=${encodeURIComponent(filePath)}`), { method: 'DELETE' }),
   // `updated`: notas cuyos enlaces ha reescrito el servidor para seguir el cambio de ruta
   renameFile: (oldPath: string, newPath: string): Promise<{ updated: string[] }> =>
@@ -168,7 +168,7 @@ export const filesApi = {
     return post(syncUrl('/operations'), { operation: 'copy', path, target }).then(() => ({ path: target }));
   },
   // `content`: contenido inicial (vacía si se omite)
-  createNote: (path: string, content?: string) => post(syncUrl('/files'), { path }).then(async () => { if (content) await filesApi.writeFile(path, content); }),
+  createNote: (path: string, content?: string) => post(syncUrl('/files'), { path, content }),
   // Devuelve la ruta dentro del vault donde se ha guardado el adjunto
   uploadAttachment: (notePath: string, file: Blob, name: string): Promise<{ path: string }> =>
     upload(new URLSearchParams({ name }), file),
@@ -304,8 +304,8 @@ export const syncApi = {
   run: (): Promise<SyncConfig> => request('/sync/run', { method: 'POST' }),
   // Historial de versiones de una nota (solo con la sincronización con GitHub activa)
   history: async (path: string): Promise<NoteCommit[]> => {
-    const result = await request<{ items: { id: string; path: string; createdAt: string }[] }>(syncUrl('/history'));
-    return result.items.filter((item) => item.path === path).map((item) => ({ hash: item.id, date: Date.parse(item.createdAt), author: 'Sync Hub', message: 'Synchronized version', path: item.path }));
+    const result = await request<{ items: { id: string; path: string; createdAt: string }[] }>(syncUrl(`/history?path=${encodeURIComponent(path)}`));
+    return result.items.map((item) => ({ hash: item.id, date: Date.parse(item.createdAt), author: 'Sync Hub', message: 'Synchronized version', path: item.path }));
   },
   // Contenido de la nota en ese commit y los cambios que introdujo (diff de git)
   version: async (path: string, commit: string): Promise<NoteCommit & { content: string; diff: string }> => {

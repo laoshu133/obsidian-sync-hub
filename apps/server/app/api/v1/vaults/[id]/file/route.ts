@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { assertVaultAccess, readVaultFile } from "@/lib/vault";
-import { saveWebText } from "@/lib/edit";
+import { normalizeVaultPath } from "@sync-hub/protocol";
+import { saveWebText, WebEditConflict } from "@/lib/edit";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -24,8 +25,16 @@ export async function POST(request: Request, context: Context) {
     const user = await requireUser();
     const { id } = await context.params;
     await assertVaultAccess(id, user.username);
-    const { path, content } = await request.json();
+    const { path, content, baseVersion } = await request.json();
     if (typeof path !== "string" || typeof content !== "string") throw new Error("Path and content are required");
-    return NextResponse.json({ saved: await saveWebText(id, path, content), version: (await readVaultFile(id, path)).version });
-  } catch (error) { return apiError(error); }
+    if (baseVersion !== undefined && typeof baseVersion !== "string") throw new Error("Invalid base version");
+    const normalized = normalizeVaultPath(path);
+    if (!/\.md$/i.test(normalized)) throw new Error("Editable notes must use the .md extension");
+    return NextResponse.json(await saveWebText(id, normalized, content, { baseVersion }));
+  } catch (error) {
+    if (error instanceof WebEditConflict) {
+      return NextResponse.json({ content: error.content, version: error.version }, { status: 409 });
+    }
+    return apiError(error);
+  }
 }

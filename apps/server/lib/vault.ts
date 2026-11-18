@@ -1,9 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
-import { LoroDoc } from "loro-crdt";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "./db";
-import { snapshots, syncEvents, vaults } from "./schema";
-import { decodeBase64 } from "@sync-hub/protocol";
+import { blobs, snapshots, vaults } from "./schema";
 import { createHash } from "node:crypto";
+import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "./vault-history";
 
 export async function assertVaultAccess(vaultName: string, username: string): Promise<void> {
   const [vault] = await getDb().select().from(vaults).where(and(eq(vaults.fullName, vaultName), eq(vaults.ownerUsername, username))).limit(1);
@@ -11,44 +10,41 @@ export async function assertVaultAccess(vaultName: string, username: string): Pr
 }
 
 export async function listVaultFiles(vaultName: string) {
-  const events = await getDb().select().from(syncEvents).where(eq(syncEvents.vaultName, vaultName)).orderBy(syncEvents.cursor);
-  const files = new Map<string, { path: string; kind: string; deleted: boolean }>();
+  const events = await loadVaultEvents(getDb(), vaultName);
+  return listActiveFiles(events);
+}
+
+export function listActiveFiles(events: Awaited<ReturnType<typeof loadVaultEvents>>) {
+  const files = new Map<string, { path: string; kind: string }>();
   for (const event of events) {
-    if (event.operation === "rename" && event.oldPath) files.delete(event.oldPath);
-    files.set(event.path, { path: event.path, kind: event.kind ?? "text", deleted: event.operation === "delete" });
+    if (event.operation === "rename" && event.oldPath) {
+      const source = files.get(event.oldPath);
+      files.delete(event.oldPath);
+      if (source) files.set(event.path, { ...source, path: event.path });
+    } else if (event.operation === "delete") {
+      files.delete(event.path);
+    } else if (event.kind) {
+      files.set(event.path, { path: event.path, kind: event.kind });
+    }
   }
-  return [...files.values()].filter((file) => !file.deleted).sort((a, b) => a.path.localeCompare(b.path));
+  return [...files.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
 export async function readVaultAttachment(vaultName: string, path: string) {
-  const [event] = await getDb().select().from(syncEvents)
-    .where(and(eq(syncEvents.vaultName, vaultName), eq(syncEvents.path, path), eq(syncEvents.kind, "binary")))
-    .orderBy(desc(syncEvents.cursor)).limit(1);
-  if (event?.operation === "delete" || !event?.payload) throw new Error("NOT_FOUND");
-  const { blobs } = await import("./schema");
+  const event = latestContent(fileHistory(await loadVaultEvents(getDb(), vaultName), path));
+  if (event?.kind !== "binary" || !event.payload) throw new Error("NOT_FOUND");
   const [blob] = await getDb().select().from(blobs).where(eq(blobs.hash, event.payload)).limit(1);
   if (!blob) throw new Error("NOT_FOUND");
   return { content: blob.content, hash: blob.hash };
 }
 
+export const contentVersion = (content: string) => createHash("sha256").update(content).digest("hex");
+
 export async function readVaultFile(vaultName: string, path: string) {
-  const allEvents = await getDb().select().from(syncEvents).where(eq(syncEvents.vaultName, vaultName)).orderBy(syncEvents.cursor);
-  const paths = new Set([path]);
-  // Walk backwards through the rename chain so all previous paths are collected.
-  for (const event of [...allEvents].reverse()) {
-    if (event.operation === "rename" && paths.has(event.path) && event.oldPath) paths.add(event.oldPath);
-  }
-  const events = allEvents.filter((event) => paths.has(event.path));
-  if (!events.length) throw new Error("NOT_FOUND");
-  const doc = new LoroDoc();
-  let deleted = false;
-  for (const event of events) {
-    deleted = event.operation === "delete";
-    if (event.kind === "text" && event.payload) doc.import(decodeBase64(event.payload));
-  }
-  if (deleted) throw new Error("NOT_FOUND");
-  const content = doc.getText("content").toString();
-  return { path, content, version: createHash("sha256").update(content).digest("hex") };
+  const history = fileHistory(await loadVaultEvents(getDb(), vaultName), path);
+  if (latestContent(history)?.kind !== "text") throw new Error("NOT_FOUND");
+  const content = loadTextDocument(history).getText("content").toString();
+  return { path, content, version: contentVersion(content) };
 }
 
 export async function searchVault(vaultName: string, query: string) {
