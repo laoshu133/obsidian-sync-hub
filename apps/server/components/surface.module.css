@@ -1,0 +1,236 @@
+.page {
+  width: min(100%, 880px);
+  margin-inline: auto;
+  padding: clamp(20px, 5vw, 56px);
+}
+
+.heading {
+  margin-bottom: 24px;
+}
+
+.heading h1 {
+  margin: 0;
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.heading p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
+.panel {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.stack {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 400;
+}
+
+.field input::placeholder {
+  color: var(--text-faint);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 7px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--interactive-hover);
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: #161420;
+}
+
+.primary:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.action:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.panel h2 {
+  margin: 0 0 7px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--color-red);
+}
+
+.settings {
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: 208px minmax(0, 1fr);
+}
+
+.settingsNav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 12px;
+  border-inline-end: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.settingsNav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.settingsNav a:hover, .settingsNav a[aria-current] {
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+}
+
+.settingsNav a[aria-current] {
+  color: var(--text-accent);
+}
+
+.settingsContent {
+  min-width: 0;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account p, .vaultName {
+  overflow-wrap: anywhere;
+}
+
+.vaultList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vaultLink {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 11px;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.vaultLink:hover {
+  border-color: var(--text-accent);
+}
+
+.vaultLink svg {
+  color: var(--text-accent);
+}
+
+.guide {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding-inline-start: 22px;
+  list-style-type: decimal;
+}
+
+.guide a, .inlineLink {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .settings {
+    display: block;
+  }
+
+  .settingsNav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+
+  .settingsNav a {
+    min-height: 42px;
+    padding: 6px 8px;
+  }
+
+  .field :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .formRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

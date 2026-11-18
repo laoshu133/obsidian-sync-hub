@@ -1,78 +1,7 @@
-:root {
-  /* Fuentes por defecto; Ajustes > Apariencia antepone la elegida por el usuario */
-  --font-interface-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-monospace-default: 'Consolas', 'Menlo', monospace;
-  --font-interface: var(--font-interface-default);
-  --font-text: var(--font-interface);
-  --font-monospace: var(--font-monospace-default);
-  --background-primary: #1a1a1a;
-  --background-secondary: #1e1e1e;
-  --background-secondary-alt: #252525;
-  --background-tertiary: #2a2a2a;
-  --background-modifier-border: #3c3c3c;
-  --text-normal: #dcddde;
-  --text-muted: #b3b3b3;
-  --text-faint: #888888;
-  --text-accent: #8b7fd8;
-  --interactive-normal: #2d2d30;
-  --interactive-hover: #3e3e42;
-  --interactive-accent: #8b7fd8;
-  --interactive-accent-rgb: 139, 127, 216;
-  --interactive-accent-hover: #8976d9;
-  --interactive-accent-active: #6b5fc9;
-  --color-red: #f48771;
-  --color-orange: #ddb852;
-  --color-green: #7ec699;
-  --color-blue: #5ba3cc;
-  --scrollbar-bg: #1e1e1e;
-  --scrollbar-thumb: #464647;
-  color-scheme: dark;
-}
-
-/* Tema claro: se activa con data-theme="light" en <html> (ver applyTheme en store.ts) */
-:root[data-theme="light"] {
-  --background-primary: #ffffff;
-  --background-secondary: #f6f6f6;
-  --background-secondary-alt: #ececec;
-  --background-tertiary: #e3e3e3;
-  --background-modifier-border: #dcdcdc;
-  --text-normal: #222222;
-  --text-muted: #5c5c5c;
-  --text-faint: #8a8a8a;
-  --text-accent: #6a5acd;
-  --interactive-normal: #f2f2f2;
-  --interactive-hover: #e4e4e4;
-  --interactive-accent: #7b6cd9;
-  --interactive-accent-rgb: 123, 108, 217;
-  --interactive-accent-hover: #6c5dd3;
-  --interactive-accent-active: #5a4bc2;
-  --color-red: #d6453a;
-  --color-orange: #b7851a;
-  --color-green: #2f9e5b;
-  --color-blue: #2c7cb5;
-  --scrollbar-bg: #f6f6f6;
-  --scrollbar-thumb: #c8c8c8;
-  color-scheme: light;
-}
-
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-}
-
-html, body, #root {
-  width: 100%;
-  height: 100%;
-}
-
-body {
-  font-family: var(--font-interface);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-normal);
-  background-color: var(--background-primary);
-  overflow: hidden;
 }
 
 ::-webkit-scrollbar {
@@ -121,7 +50,7 @@ a.button {
   border-radius: 4px;
   cursor: pointer;
   transition: background-color 0.2s;
-  color: white;
+  color: #161420;
 }
 
 a.button {
@@ -150,60 +79,6 @@ a:hover {
   text-decoration: underline;
 }
 
-.app-container {
-  display: flex;
-  flex-direction: row;
-  height: 100vh;
-  /* En el móvil 100vh incluye la barra del navegador, que tapa el final de la página */
-  height: 100dvh;
-  /* Zona visible sin el teclado en pantalla (fitToVisualViewport en mobile.ts) */
-  height: var(--app-height, 100dvh);
-}
-
-/* Ribbon */
-.ribbon {
-  width: 44px;
-  background-color: var(--background-secondary);
-  border-right: 1px solid var(--background-modifier-border);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-}
-
-.ribbon-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.ribbon-item {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border-radius: 5px;
-  cursor: pointer;
-  color: var(--text-faint);
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.ribbon-item:hover,
-.ribbon-item:active {
-  background-color: var(--interactive-hover);
-  color: var(--text-normal);
-}
-
-.ribbon-item.active {
-  color: var(--text-normal);
-  background-color: var(--interactive-hover);
-}
-
 .icon-btn {
   background: transparent;
   color: var(--text-faint);
@@ -219,13 +94,6 @@ a:hover {
 .icon-btn:active {
   background-color: var(--interactive-hover);
   color: var(--text-normal);
-}
-
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: row;
-  overflow: hidden;
 }
 
 /* Left sidebar */
@@ -322,7 +190,6 @@ body.is-resizing {
 }
 
 /* Foco visible del teclado en la cinta, el árbol, las pestañas y los menús */
-.ribbon-item:focus-visible,
 .tree-item:focus-visible,
 .tab:focus-visible,
 .tab-close:focus-visible {
@@ -2960,10 +2827,6 @@ button.note-info-item {
 }
 
 @media (max-width: 768px) {
-  body {
-    font-size: 14px;
-  }
-
   /* iOS amplía la página al enfocar un campo con letra de menos de 16px */
   input,
   textarea,
@@ -2975,11 +2838,6 @@ button.note-info-item {
   .mobile-header .icon-btn,
   .sidebar-toolbar .icon-btn {
     width: 40px;
-    height: 40px;
-  }
-
-  .sidebar-footer .icon-btn {
-    width: 36px;
     height: 40px;
   }
 
@@ -2997,20 +2855,13 @@ button.note-info-item {
     animation: sidebar-in 0.2s ease-out;
   }
 
-  .sidebar-backdrop {
+  button.sidebar-backdrop {
     position: fixed;
     inset: 0;
     z-index: 899;
+    border-radius: 0;
     background-color: rgba(0, 0, 0, 0.5);
     animation: backdrop-in 0.2s ease-out;
-  }
-
-  .sidebar-footer {
-    justify-content: space-between;
-  }
-
-  .sidebar-footer-spacer {
-    display: none;
   }
 
   .tree-item {

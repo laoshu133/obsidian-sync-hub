@@ -10,7 +10,6 @@ import { createSession, currentUser, destroySession, requireUser } from "./auth"
 import { getDb } from "./db";
 import { apiKeys, users, vaults } from "./schema";
 import { runRetention } from "./retention";
-import { flashApiKey } from "./flash";
 
 export async function loginAction(_previous: string | null, form: FormData): Promise<string | null> {
   const username = String(form.get("username") ?? "").trim().toLowerCase();
@@ -24,49 +23,69 @@ export async function loginAction(_previous: string | null, form: FormData): Pro
 export async function registerAction(_previous: string | null, form: FormData): Promise<string | null> {
   if (process.env.ALLOW_REGISTRATION !== "true") return "Registration is disabled on this server";
   const password = String(form.get("password") ?? "");
+  let username: string;
   try {
-    const username = normalizeName(String(form.get("username") ?? ""), "username");
-    if (password.length < 8) return "Password must contain at least 8 characters";
-    await getDb().insert(users).values({ username, passwordHash: await argon2.hash(password) });
-    await createSession(username);
-    redirect("/");
-  } catch (error) { return error instanceof Error && error.message.includes("Username") ? error.message : "This username is already registered"; }
+    username = normalizeName(String(form.get("username") ?? ""), "username");
+  } catch (error) {
+    return (error as Error).message;
+  }
+  if (password.length < 8) return "Password must contain at least 8 characters";
+  const [created] = await getDb().insert(users).values({ username, passwordHash: await argon2.hash(password) })
+    .onConflictDoNothing().returning({ username: users.username });
+  if (!created) return "This username is already registered";
+  await createSession(username);
+  redirect("/");
 }
 
-export async function logoutAction(): Promise<void> { await destroySession(); redirect("/login"); }
+export async function logoutAction(): Promise<void> {
+  await destroySession();
+  redirect("/login");
+}
 
-export async function createVaultAction(form: FormData): Promise<void> {
+export async function createVaultAction(_previous: string | null, form: FormData): Promise<string> {
   const user = await requireUser();
-  const name = normalizeName(String(form.get("name") ?? ""), "vault");
+  let name: string;
+  try {
+    name = normalizeName(String(form.get("name") ?? ""), "vault");
+  } catch (error) {
+    return (error as Error).message;
+  }
   const fullName = `${user.username}/${name}`;
-  await getDb().insert(vaults).values({ ownerUsername: user.username, name, fullName });
+  const [created] = await getDb().insert(vaults).values({ ownerUsername: user.username, name, fullName })
+    .onConflictDoNothing().returning({ fullName: vaults.fullName });
+  if (!created) return "A vault with this name already exists";
+
   revalidatePath("/");
+  revalidatePath("/vaults");
   redirect(`/${fullName}`);
 }
 
-export async function createApiKeyAction(_previous: string | null, form: FormData): Promise<string | null> {
+export async function createApiKeyAction(form: FormData): Promise<{ key: string } | { error: string }> {
   const user = await requireUser();
-  const name = String(form.get("name") ?? "").trim().slice(0, 80);
-  const fullName = normalizeVaultName(String(form.get("vault") ?? ""));
-  const [vault] = await getDb().select({ ownerUsername: vaults.ownerUsername }).from(vaults).where(eq(vaults.fullName, fullName)).limit(1);
-  if (!name || vault?.ownerUsername !== user.username) return null;
+  const name = String(form.get("name") ?? "").trim();
+  if (!name || name.length > 80) return { error: "Enter a device name of up to 80 characters" };
+  let fullName: string;
+  try {
+    fullName = normalizeVaultName(String(form.get("vault") ?? ""));
+  } catch {
+    return { error: "Select a vault you own" };
+  }
+  const [vault] = await getDb().select({ ownerUsername: vaults.ownerUsername }).from(vaults)
+    .where(eq(vaults.fullName, fullName)).limit(1);
+  if (vault?.ownerUsername !== user.username) return { error: "Select a vault you own" };
+
   const key = `osh_${randomBytes(32).toString("base64url")}`;
-  await getDb().insert(apiKeys).values({ username: user.username, name, prefix: key.slice(0, 16), keyHash: createHash("sha256").update(key).digest("hex"), vaultName: fullName });
-  await flashApiKey(key);
+  await getDb().insert(apiKeys).values({
+    username: user.username, name, vaultName: fullName,
+    prefix: key.slice(0, 16), keyHash: createHash("sha256").update(key).digest("hex"),
+  });
   revalidatePath("/keys");
-  return key;
+  return { key };
 }
 
 export async function revokeApiKeyAction(form: FormData): Promise<void> {
   const user = await requireUser();
   await getDb().delete(apiKeys).where(and(eq(apiKeys.username, user.username), eq(apiKeys.prefix, String(form.get("prefix") ?? ""))));
-  revalidatePath("/keys");
-}
-
-export async function dismissApiKeyAction(): Promise<void> {
-  await requireUser();
-  const { clearApiKeyFlash } = await import("./flash");
-  await clearApiKeyFlash();
   revalidatePath("/keys");
 }
 

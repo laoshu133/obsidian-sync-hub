@@ -1,6 +1,5 @@
 import { t } from './i18n';
 import type { TreeItem, TrashItem, SearchResult } from './types';
-import { useSyncHub } from './sync-hub-context';
 import { useStore } from './store';
 
 let currentVault = '';

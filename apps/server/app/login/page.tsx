@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   await bootstrapAdmin();
   if (await currentUser()) redirect("/");
-  return <main className="grid min-h-screen place-items-center p-5"><Card className="w-full max-w-sm"><CardContent className="p-7"><h1 className="text-xl font-semibold">Obsidian Sync Hub</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to your self-hosted workspace.</p><LoginForm /></CardContent></Card></main>;
+  return <main className="grid min-h-screen place-items-center p-5"><Card className="w-full max-w-sm"><CardContent className="p-7"><h1 className="text-xl font-semibold">Obsidian Sync Hub</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to your self-hosted workspace.</p><LoginForm allowRegistration={process.env.ALLOW_REGISTRATION === "true"} /></CardContent></Card></main>;
 }

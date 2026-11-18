@@ -9,7 +9,7 @@ import log from './logger';
 
 // La pantalla principal (editor, CodeMirror, markdown-it...) va en su propio archivo: el login
 // y el setup cargan sin ella. Se empieza a descargar en cuanto se sabe que el vault está configurado
-const loadMainLayout = () => import('./components/MainLayout');
+const loadMainLayout = () => import('./components/VaultWorkspace');
 const MainLayout = lazy(loadMainLayout);
 
 type AppState = 'setup' | 'login' | 'main';
@@ -125,7 +125,7 @@ export default function App() {
             </div>
           }
         >
-          <MainLayout username="" />
+          <MainLayout vaultName="Obsidita" />
         </Suspense>
       )}
     </>

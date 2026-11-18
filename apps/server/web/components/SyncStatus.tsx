@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import styles from './VaultWorkspace.module.css';
 import { NOTE_SAVED } from './Editor';
 
 export default function SyncStatus() {
@@ -12,5 +13,5 @@ export default function SyncStatus() {
       window.removeEventListener('sync-hub-change', update);
     };
   }, []);
-  return <span className="sync-hub-updated" role="status">{updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Live sync'}</span>;
+  return <span className={styles.updated} role="status">{updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Live sync'}</span>;
 }

@@ -7,7 +7,7 @@ describe("Obsidita style isolation", () => {
     const source = readFileSync(new URL("../web/styles/obsidian.css", import.meta.url), "utf8");
     const result = scopeObsidianStyles(source);
     expect(result).toContain(".sync-hub-workspace {");
-    expect(result).toContain(":root:has(.sync-hub-workspace)");
+    expect(result).not.toMatch(/:root/);
     expect(result).not.toMatch(/\nbody \{/);
     expect(result).not.toMatch(/\n\* \{/);
     expect(result).toContain(".sync-hub-workspace input");

@@ -5,7 +5,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useStore, DEFAULT_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH } from '../store';
-import Ribbon, { SidebarFooter } from './Ribbon';
+import VaultTools from './VaultTools';
+import styles from './VaultWorkspace.module.css';
 import FileExplorer from './FileExplorer';
 import SearchPanel from './SearchPanel';
 import TagsPanel from './TagsPanel';
@@ -21,19 +22,15 @@ import TextViewer from './TextViewer';
 import { isImage, isPdf, isPlainText } from '../attachments';
 import NoteMenu from './NoteMenu';
 import NoteShortcuts from './NoteShortcuts';
-import { IconBook, IconEdit, IconSidebar, IconSearch } from './Icons';
+import { IconBook, IconEdit, IconSearch } from './Icons';
 import { useT } from '../i18n';
 import Toasts from './Toasts';
 import { useSyncNotifications } from '../syncNotify';
-import { useUpdateNotification } from '../updateNotify';
 import { useIsMobile } from '../mobile';
 import { isNote, noteTitle } from '../paths';
 import { useNoteLoader } from '../noteLoader';
 import { useExternalCheck } from '../externalCheck';
 import { useGlobalShortcuts } from '../globalShortcuts';
-import { loadAiConfig } from '../ai';
-import { useSyncHub } from '../sync-hub-context';
-import { AccountMenu } from '@/components/account-menu';
 import { rawFileUrl } from '../attachments';
 import SyncStatus from './SyncStatus';
 import MediaViewer from './MediaViewer';
@@ -116,13 +113,7 @@ function SidebarResizer() {
   );
 }
 
-export default function MainLayout({ username, module, children }: {
-  username: string;
-  module?: 'vaults' | 'keys' | 'guide';
-  children?: React.ReactNode;
-}) {
-  const isVault = !module;
-  const syncHub = useSyncHub();
+export default function VaultWorkspace({ vaultName }: { vaultName: string }) {
   const activeTab = useStore((s) => s.activeTab);
   const editMode = useStore((s) => s.editMode);
   const setEditMode = useStore((s) => s.setEditMode);
@@ -136,29 +127,15 @@ export default function MainLayout({ username, module, children }: {
   const activeIsImage = !!activeTab && isImage(activeTab);
   const pdfViewer = useStore((s) => s.pdfViewer);
   const activeIsPdf = pdfViewer && !!activeTab && isPdf(activeTab);
-  const showRibbon = useStore((s) => s.showRibbon);
   const showTabHeader = useStore((s) => s.showTabHeader);
   const conflict = useStore((s) => s.conflicts[0]);
   const tabCount = useStore((s) => s.tabs.length);
-  const toggleSidebar = useStore((s) => s.toggleSidebar);
   const revealFolder = useStore((s) => s.revealFolder);
   const mobile = useIsMobile();
   const t = useT();
-  useSyncNotifications(isVault);
-  useUpdateNotification();
+  useSyncNotifications();
   useGlobalShortcuts(() => setQuickOpen(true));
   useExternalCheck(setFileContent);
-
-  // Proveedores de IA configurados (sin ninguno, la función queda oculta)
-  useEffect(() => {
-    loadAiConfig();
-  }, []);
-
-  useEffect(() => {
-    if (syncHub.initialPath && useStore.getState().activeTab !== syncHub.initialPath) {
-      openFile(syncHub.initialPath, noteTitle(syncHub.initialPath));
-    }
-  }, [syncHub.initialPath, openFile]);
 
   // En el móvil la barra lateral tapa la nota: al abrir una se cierra
   useEffect(() => {
@@ -198,13 +175,11 @@ export default function MainLayout({ username, module, children }: {
   );
 
   return (
-    <div className={`app-container ${mobile ? 'is-mobile' : ''}`}>
-      {showRibbon && !mobile && <Ribbon username={username} module={module} />}
-      {module && <div className="mobile-module-nav"><a href="/">Vaults</a><a href="/keys">API keys</a><a href="/docs">Guide</a><AccountMenu username={username} /></div>}
-      <div className="main-content">
-        {module ? <div className="editor-container"><div className="management-view"><header className="management-header"><span>Obsidian Sync Hub</span><span>{module === 'keys' ? 'API keys' : module === 'guide' ? 'Guide' : 'Vaults'}</span></header><div className="management-content">{children}</div></div></div> : <>
+    <>
+      <VaultTools vaultName={vaultName} />
+      <div className={styles.body}>
         {mobile && sidebarOpen && (
-          <div className="sidebar-backdrop" onClick={() => useStore.setState({ sidebarOpen: false })} />
+          <button type="button" className="sidebar-backdrop" aria-label="Close sidebar" onClick={() => useStore.setState({ sidebarOpen: false })} />
         )}
         {sidebarOpen && (
           <aside id="sidebar-left" className="sidebar-left" style={mobile ? undefined : { width: sidebarWidth }}>
@@ -217,7 +192,6 @@ export default function MainLayout({ username, module, children }: {
             ) : (
               <FileExplorer />
             )}
-            {(!showRibbon || mobile) && <SidebarFooter username={username} />}
           </aside>
         )}
         {sidebarOpen && !mobile && <SidebarResizer />}
@@ -225,9 +199,6 @@ export default function MainLayout({ username, module, children }: {
         <div className="editor-container">
           {mobile && (
             <div className="mobile-header">
-              <button className="icon-btn" title={t('sidebar.toggle')} onClick={toggleSidebar}>
-                <IconSidebar />
-              </button>
               <div className="mobile-header-title">{activeTab ? noteTitle(activeTab) : ''}</div>
               <button className="icon-btn" title={t('quickOpen.title')} onClick={() => setQuickOpen(true)}>
                 <IconSearch />
@@ -313,9 +284,9 @@ export default function MainLayout({ username, module, children }: {
               </div>
             )}
           </div>
-          <div className="sync-hub-status-row"><SyncStatus />{!activeIsImage && !activeIsPdf && !mobile && <StatusBar content={fileContent} />}</div>
+          <div className={styles.status}><SyncStatus />{!activeIsImage && !activeIsPdf && !mobile && <StatusBar content={fileContent} />}</div>
         </div>
-      </>}</div>
+      </div>
       <Toasts />
       {conflict && (
         <ConflictDialog
@@ -336,6 +307,6 @@ export default function MainLayout({ username, module, children }: {
       )}
       {/* Diálogos de renombrar/mover/borrar que abren los atajos (F2, Ctrl+Shift+M, ...) */}
       <NoteShortcuts />
-    </div>
+    </>
   );
 }
