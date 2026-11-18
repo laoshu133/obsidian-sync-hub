@@ -1,4 +1,5 @@
-import type { Server } from "node:http";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 import { WebSocketServer, WebSocket } from "ws";
 import { hasKeyAccess, verifyToken } from "./api-auth.js";
 import { pull } from "./sync.js";
@@ -7,7 +8,7 @@ import { consumeRealtimeTicket } from "./realtime-ticket.js";
 
 type CanAccess = () => Promise<boolean>;
 
-export function attachRealtimeSync(server: Server): void {
+export function attachRealtimeSync() {
   const sockets = new Map<string, Map<WebSocket, CanAccess>>();
   const wss = new WebSocketServer({ noServer: true });
   const notify = (vaultName: string) => {
@@ -20,9 +21,8 @@ export function attachRealtimeSync(server: Server): void {
   };
   (globalThis as unknown as { syncHubNotify?: typeof notify }).syncHubNotify = notify;
 
-  server.on("upgrade", (request, socket, head) => {
+  return (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(request.url ?? "/", "http://localhost");
-    if (url.pathname !== "/api/v1/realtime") return socket.destroy();
     const vaultName = url.searchParams.get("vault") ?? url.searchParams.get("vaultName") ?? "";
     const token = request.headers.authorization?.replace(/^Bearer /, "") ?? "";
     const protocol = request.headers["sec-websocket-protocol"]?.split(",").map((item) => item.trim())
@@ -64,5 +64,5 @@ export function attachRealtimeSync(server: Server): void {
         ws.send(JSON.stringify({ type: "ready", vaultName }));
       });
     }).catch(() => socket.destroy());
-  });
+  };
 }
