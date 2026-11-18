@@ -128,7 +128,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleEditor(path: string, content: string) {
-    if (!this.reconciled || this.ignored.ignores(path)) return;
+    if (!this.reconciled || this.remoteApplying || this.ignored.ignores(path)) return;
     this.pendingWrites.set(path, content);
     this.observed.set(path, content);
     const existing = this.debouncers.get(path);
@@ -324,6 +324,7 @@ export default class SyncHubPlugin extends Plugin {
       const source = this.app.vault.getAbstractFileByPath(event.oldPath);
       if (source) await this.app.vault.rename(source, event.path);
       this.observed.delete(event.oldPath);
+      this.pendingWrites.delete(event.oldPath);
       this.documents.move(event.oldPath, event.path);
       await this.documents.checkpoint(event.path, this.store!);
       await this.store?.delete(`document:${event.oldPath}`);
@@ -333,13 +334,22 @@ export default class SyncHubPlugin extends Plugin {
       const file = this.app.vault.getAbstractFileByPath(event.path);
       if (file) await this.app.vault.delete(file);
       this.observed.delete(event.path);
+      this.pendingWrites.delete(event.path);
       return;
     }
     if (!event.payload) return;
     if (event.kind === "text") {
+      const localEdit = this.pendingWrites.get(event.path);
+      if (localEdit !== undefined) {
+        const timer = this.debouncers.get(event.path);
+        if (timer) clearTimeout(timer);
+        this.debouncers.delete(event.path);
+        await this.fileChains.get(event.path);
+        await this.captureText(event.path, localEdit);
+        this.pendingWrites.delete(event.path);
+      }
       this.documents.import(event.path, event.payload);
       const content = this.documents.text(event.path);
-      this.pendingWrites.set(event.path, content);
       this.observed.set(event.path, content);
       const file = this.app.vault.getAbstractFileByPath(event.path);
       if (file instanceof TFile) await this.app.vault.modify(file, content);
@@ -351,7 +361,6 @@ export default class SyncHubPlugin extends Plugin {
           const editor = view.editor;
           if (editor.getValue() !== content) {
             const cursor = editor.getCursor();
-            this.pendingWrites.set(event.path, content);
             editor.setValue(content);
             editor.setCursor(cursor);
           }
