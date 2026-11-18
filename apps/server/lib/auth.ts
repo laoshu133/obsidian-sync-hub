@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { getDb } from "./db.js";
 import { apiKeys, sessions, users, type users as Users } from "./schema.js";
@@ -15,9 +16,10 @@ function matchesHash(value: string, expected: string): boolean {
 
 export async function createSession(username: string): Promise<void> {
   const store = await cookies();
+  const forwardedProtocol = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim();
   const token = randomBytes(32).toString("base64url");
   await getDb().insert(sessions).values({ username, tokenHash: digest(token), expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) });
-  store.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  store.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: forwardedProtocol === "https", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
 export async function destroySession(): Promise<void> {

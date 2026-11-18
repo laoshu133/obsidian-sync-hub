@@ -3,7 +3,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import * as argon2 from "argon2";
 import { normalizeName, normalizeVaultName } from "@sync-hub/protocol";
 import { createSession, currentUser, destroySession, requireUser } from "./auth";
@@ -26,7 +26,7 @@ export async function registerAction(_previous: string | null, form: FormData): 
   const password = String(form.get("password") ?? "");
   try {
     const username = normalizeName(String(form.get("username") ?? ""), "username");
-    if (!password) return "Password is required";
+    if (password.length < 8) return "Password must contain at least 8 characters";
     await getDb().insert(users).values({ username, passwordHash: await argon2.hash(password) });
     await createSession(username);
     redirect("/");
@@ -38,15 +38,18 @@ export async function logoutAction(): Promise<void> { await destroySession(); re
 export async function createVaultAction(form: FormData): Promise<void> {
   const user = await requireUser();
   const name = normalizeName(String(form.get("name") ?? ""), "vault");
-  await getDb().insert(vaults).values({ ownerUsername: user.username, name, fullName: `${user.username}/${name}` });
+  const fullName = `${user.username}/${name}`;
+  await getDb().insert(vaults).values({ ownerUsername: user.username, name, fullName });
   revalidatePath("/");
+  redirect(`/${fullName}`);
 }
 
 export async function createApiKeyAction(_previous: string | null, form: FormData): Promise<string | null> {
   const user = await requireUser();
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
   const fullName = normalizeVaultName(String(form.get("vault") ?? ""));
-  if (!name || !fullName.startsWith(`${user.username}/`)) return null;
+  const [vault] = await getDb().select({ ownerUsername: vaults.ownerUsername }).from(vaults).where(eq(vaults.fullName, fullName)).limit(1);
+  if (!name || vault?.ownerUsername !== user.username) return null;
   const key = `osh_${randomBytes(32).toString("base64url")}`;
   await getDb().insert(apiKeys).values({ username: user.username, name, prefix: key.slice(0, 16), keyHash: createHash("sha256").update(key).digest("hex"), vaultName: fullName });
   await flashApiKey(key);
@@ -56,7 +59,7 @@ export async function createApiKeyAction(_previous: string | null, form: FormDat
 
 export async function revokeApiKeyAction(form: FormData): Promise<void> {
   const user = await requireUser();
-  await getDb().delete(apiKeys).where(eq(apiKeys.prefix, String(form.get("prefix") ?? "")));
+  await getDb().delete(apiKeys).where(and(eq(apiKeys.username, user.username), eq(apiKeys.prefix, String(form.get("prefix") ?? ""))));
   revalidatePath("/keys");
 }
 

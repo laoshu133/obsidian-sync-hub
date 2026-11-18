@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
+import { headers } from "next/headers";
 
 const COOKIE = "sync_hub_flash_key";
 
 export async function flashApiKey(key: string): Promise<void> {
-  (await cookies()).set(COOKIE, key, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/keys", maxAge: 60 });
+  const protocol = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim();
+  (await cookies()).set(COOKIE, key, { httpOnly: true, sameSite: "strict", secure: protocol === "https", path: "/keys", maxAge: 60 });
 }
 
 export async function readApiKeyFlash(): Promise<string | undefined> {
