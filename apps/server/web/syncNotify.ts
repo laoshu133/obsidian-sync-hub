@@ -53,8 +53,9 @@ export const runSync = async () => {
   }
 };
 
-export function useSyncNotifications() {
+export function useSyncNotifications(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(`${protocol}//${location.host}/api/v1/realtime?vault=${encodeURIComponent(currentSyncHubVault())}`);
     let timer = 0;
@@ -70,6 +71,6 @@ export function useSyncNotifications() {
       clearTimeout(timer);
       socket.close();
     };
-  }, []);
+  }, [enabled]);
 
 }

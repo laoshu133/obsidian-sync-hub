@@ -33,6 +33,7 @@ import { useExternalCheck } from '../externalCheck';
 import { useGlobalShortcuts } from '../globalShortcuts';
 import { loadAiConfig } from '../ai';
 import { useSyncHub } from '../sync-hub-context';
+import { AccountMenu } from '@/components/account-menu';
 import { rawFileUrl } from '../attachments';
 import SyncStatus from './SyncStatus';
 import MediaViewer from './MediaViewer';
@@ -115,7 +116,12 @@ function SidebarResizer() {
   );
 }
 
-export default function MainLayout({ username }: { username: string }) {
+export default function MainLayout({ username, module, children }: {
+  username: string;
+  module?: 'vaults' | 'keys' | 'guide';
+  children?: React.ReactNode;
+}) {
+  const isVault = !module;
   const syncHub = useSyncHub();
   const activeTab = useStore((s) => s.activeTab);
   const editMode = useStore((s) => s.editMode);
@@ -138,7 +144,7 @@ export default function MainLayout({ username }: { username: string }) {
   const revealFolder = useStore((s) => s.revealFolder);
   const mobile = useIsMobile();
   const t = useT();
-  useSyncNotifications();
+  useSyncNotifications(isVault);
   useUpdateNotification();
   useGlobalShortcuts(() => setQuickOpen(true));
   useExternalCheck(setFileContent);
@@ -193,8 +199,10 @@ export default function MainLayout({ username }: { username: string }) {
 
   return (
     <div className={`app-container ${mobile ? 'is-mobile' : ''}`}>
-      {showRibbon && !mobile && <Ribbon username={username} />}
+      {showRibbon && !mobile && <Ribbon username={username} module={module} />}
+      {module && <div className="mobile-module-nav"><a href="/">Vaults</a><a href="/keys">API keys</a><a href="/docs">Guide</a><AccountMenu username={username} /></div>}
       <div className="main-content">
+        {module ? <div className="editor-container"><div className="management-view"><header className="management-header"><span>Obsidian Sync Hub</span><span>{module === 'keys' ? 'API keys' : module === 'guide' ? 'Guide' : 'Vaults'}</span></header><div className="management-content">{children}</div></div></div> : <>
         {mobile && sidebarOpen && (
           <div className="sidebar-backdrop" onClick={() => useStore.setState({ sidebarOpen: false })} />
         )}
@@ -209,7 +217,7 @@ export default function MainLayout({ username }: { username: string }) {
             ) : (
               <FileExplorer />
             )}
-            {(!showRibbon || mobile) && <SidebarFooter />}
+            {(!showRibbon || mobile) && <SidebarFooter username={username} />}
           </aside>
         )}
         {sidebarOpen && !mobile && <SidebarResizer />}
@@ -307,7 +315,7 @@ export default function MainLayout({ username }: { username: string }) {
           </div>
           <div className="sync-hub-status-row"><SyncStatus />{!activeIsImage && !activeIsPdf && !mobile && <StatusBar content={fileContent} />}</div>
         </div>
-      </div>
+      </>}</div>
       <Toasts />
       {conflict && (
         <ConflictDialog

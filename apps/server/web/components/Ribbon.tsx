@@ -76,7 +76,7 @@ function useTemplatePicker() {
   return { open, dialog };
 }
 
-export default function Ribbon({ username }: { username: string }) {
+export default function Ribbon({ username, module }: { username: string; module?: 'vaults' | 'keys' | 'guide' }) {
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   const sidebarView = useStore((s) => s.sidebarView);
@@ -89,7 +89,7 @@ export default function Ribbon({ username }: { username: string }) {
     <div className="ribbon">
       <a className="ribbon-brand" href="/" title="Obsidian Sync Hub" aria-label="Obsidian Sync Hub"><span>SH</span></a>
       <div className="ribbon-group">
-        <button
+        {!module && <button
           type="button"
           className="ribbon-item"
           title={t('sidebar.toggle')}
@@ -97,8 +97,8 @@ export default function Ribbon({ username }: { username: string }) {
           onClick={toggleSidebar}
         >
           <IconSidebar />
-        </button>
-        <button
+        </button>}
+        {!module && <button
           type="button"
           className={`ribbon-item ${sidebarOpen && sidebarView === 'files' ? 'active' : ''}`}
           title={t('sidebar.files')}
@@ -107,8 +107,8 @@ export default function Ribbon({ username }: { username: string }) {
           onClick={() => showSidebarView('files')}
         >
           <IconFolderOpen />
-        </button>
-        <button
+        </button>}
+        {!module && <button
           type="button"
           className={`ribbon-item ${sidebarOpen && sidebarView === 'search' ? 'active' : ''}`}
           title={`${t('sidebar.search')} (Ctrl+Shift+F)`}
@@ -117,8 +117,8 @@ export default function Ribbon({ username }: { username: string }) {
           onClick={() => showSidebarView('search')}
         >
           <IconSearch />
-        </button>
-        <button
+        </button>}
+        {!module && <button
           type="button"
           className="ribbon-item"
           title={t('daily.open')}
@@ -126,8 +126,8 @@ export default function Ribbon({ username }: { username: string }) {
           onClick={openToday}
         >
           <IconCalendarDays />
-        </button>
-        <button
+        </button>}
+        {!module && <button
           type="button"
           className="ribbon-item"
           title={t('templates.insert')}
@@ -135,11 +135,13 @@ export default function Ribbon({ username }: { username: string }) {
           onClick={templates.open}
         >
           <IconTemplate />
-        </button>
+        </button>}
       </div>
 
       <div className="ribbon-group bottom">
-        <a className="ribbon-item" title="Vaults and API keys" aria-label="Vaults and API keys" href="/"><IconFolderOpen /></a>
+        {module && <a className={`ribbon-item ${module === 'vaults' ? 'active' : ''}`} title="Vaults" aria-label="Vaults" href="/"><IconFolderOpen /></a>}
+        {module && <a className={`ribbon-item ${module === 'guide' ? 'active' : ''}`} title="Guide" aria-label="Guide" href="/docs"><IconTemplate /></a>}
+        {module && <a className={`ribbon-item ${module === 'keys' ? 'active' : ''}`} title="API keys" aria-label="API keys" href="/keys"><IconSettings /></a>}
         <AccountMenu username={username} />
       </div>
       {templates.dialog}
@@ -148,7 +150,7 @@ export default function Ribbon({ username }: { username: string }) {
 }
 
 // Con la cinta oculta, sus botones pasan al pie de la barra lateral
-export function SidebarFooter() {
+export function SidebarFooter({ username }: { username: string }) {
   const sidebarView = useStore((s) => s.sidebarView);
   const showSidebarView = useStore((s) => s.showSidebarView);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
@@ -180,6 +182,7 @@ export function SidebarFooter() {
       <span className="sidebar-footer-spacer" />
       <a className="icon-btn" title="Vaults" aria-label="Vaults" href="/"><IconFolderOpen size={16} /></a>
       <a className="icon-btn" title="API keys" aria-label="API keys" href="/keys"><IconSettings size={16} /></a>
+      <AccountMenu username={username} />
       {templates.dialog}
     </div>
   );
