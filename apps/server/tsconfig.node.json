@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib/realtime.ts", "lib/retention.ts"],
+  "exclude": ["node_modules", ".next"]
+}
