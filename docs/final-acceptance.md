@@ -1,58 +1,31 @@
-# Final acceptance checklist
+# Obsidian Sync Hub acceptance
 
-Local server: http://localhost:3001. Use the `obsidian-sync-hub-test` vault, not a production vault.
+## 2026-11-19 local deployment
 
-## 1. Account and API keys
+The Docker application is available at [http://172.16.33.3:3001/](http://172.16.33.3:3001/). The installed server image is `sha256:e2699559b55f819eda0abbce1d819d3d91860d98882e752a738889b98e8343e6`, built at `4e2b3c5` with Next.js 16.4.6. Desktop plugin acceptance used the plugin built at `3550748`.
 
-- Sign in with `xiaomi / 133`.
-- Open the existing `xiaomi/obsidian-sync-hub-test` vault.
-- Use the API keys link in the shell. The management page must retain its normal light background, spacing, and font size.
-- Generate a key with a recognizable device name. The URL must remain `http://localhost:3001/keys`.
-- The full key must appear in the current page. Copy it, verify the feedback, and dismiss it. Dismissing hides it immediately and it does not reappear after reloading.
-- Vault, Guide, and API keys links must stay on port 3001. Directly visiting `/keys/reveal` must return 404.
+The app uses the existing PostgreSQL container and volume `obsidian-sync-hub_postgres_data`. The migration changed the sync-event primary key to `(vault_name, cursor)`. All four existing events were present after migration. The original app container is stopped under `obsidian-sync-hub-app-before-refactor`. The pre-migration `pg_dump -Fc` archive was checked with `pg_restore -l` and saved with owner-only permissions at `~/.local/state/obsidian-sync-hub/2026-11-19/before-refactor.dump`.
 
-## 2. Plugin setup and first synchronization
+The original desktop vault remains in place with its original plugin and state. Its saved cursor was 69 against a server maximum of 4 before deployment. The current server contains four attachment events for that vault. An isolated exchange with a cursor ahead of its server returned HTTP 400 before accepting any event. Production data and the original test vault were excluded from write acceptance. The round trip used a separate PostgreSQL database and a disposable Obsidian 1.12.7 profile and vault. Resume the original sync relationship after selecting the authoritative backup or a fresh baseline from the local vault.
 
-- In Obsidian, run `Reload app without saving` or disable/enable Sync Hub before changing its configured vault. The current implementation intentionally requires a reload after changing `username/vaultname`.
-- Set server URL to `http://localhost:3001`, vault to `xiaomi/obsidian-sync-hub-test`, and paste the new API key.
-- Wait for `Sync Hub: synced`. Check the status bar and sync log for an empty pending queue and no repeated HTTP errors.
-- Compare note names, nested folders, text, and attachments between Obsidian and the web. Existing text must not be duplicated after the first sync or plugin reload.
+## Verified
 
-## 3. Two-way editing
+| Area | Evidence |
+| --- | --- |
+| Browser and layout | Real Chromium against the deployed LAN server at 1320×897 and device emulation at 390×844. Vaults, Account, API keys, guide, and editor had zero horizontal and document-level vertical overflow. The logo and gear stayed at the same coordinates across pages. At 390px the main area was 390px wide and the guide and forms had no sidebar offset. The mobile history dialog measured 359×540px and its overlay was fixed. |
+| Onboarding | A fresh account saw Welcome and first-vault creation. One vault opened directly with no note selected. Two vaults opened the chooser in the same tab. Both vaults independently committed cursor 1. Registration was disabled on the deployed service. |
+| Session | LAN HTTP sign-in, refresh, sign-out, and unauthenticated redirect passed in Chromium. Direct HTTP and a temporary HTTPS termination probe both issued HttpOnly session cookies. The HTTPS response also carried Secure. |
+| API keys | Key creation stayed on `/keys`. Chromium on LAN HTTP showed Copy feedback. Dismiss removed the key and reload did not reveal it. Signed-in requests to `/keys/reveal` returned 404. Cross-account page and file-list access returned 404. A forged selection could not generate another account’s key, a foreign revoke left the key usable, and a wrong-vault plugin pull returned 401. Revoking the test key caused HTTP sync and ticket issuance to return 401. |
+| Web and Obsidian | Created and edited notes on both sides. A filesystem edit to a formerly remote-created note reached the web. Renames from both clients preserved content, supported further editing, and retained earlier versions. Reload restored the selected tab and its exact content. Tested file-tree copy, move into a folder, and deletion in each direction. |
+| Workspace | Search found and opened the fixture. Editing and reading views worked. PNG and WAV attachments opened in separate tabs with no extra browser window. Viewed a version from before rename and restored it to the current path. The restored text arrived in Obsidian. |
+| Sync resilience | The desktop log reused one panel, filtered errors, capped 210 injected entries at 200, and cleared the log on request. A controlled WebSocket cut emitted one disconnect entry while HTTP exchange still carried an edit. A full outage persisted a new note in the outbox. Restoring connectivity and running sync drained the queue and preserved the note. A stable WebSocket logged recovery and returned to OPEN. |
+| Build | `pnpm build`, `pnpm typecheck`, `pnpm test` with 17 passing tests, and a production Docker build passed. |
 
-- Create `acceptance-check.md` in Obsidian with unique text. Confirm it appears in the web without manually saving.
-- Edit it in the web editor. Confirm automatic update status and the change arriving in Obsidian, normally within a few seconds.
-- Edit the same note again in Obsidian. Confirm the web editor updates without duplicating its previous content.
-- Reload the web page and plugin. The same content and URL must remain, with no repeated initialization upload.
-- Delete `acceptance-check.md` from the web file tree. Confirm it disappears from Obsidian. Retained history is separate from a trash/restore UI.
+Local screenshots and geometry measurements are under `~/.local/state/obsidian-sync-hub/2026-11-19/evidence/`. `deployed-layout.json` contains all ten deployed page measurements.
 
-## 4. Web workspace
+## Remaining verification
 
-- Open Markdown, an image, and other available media in tabs. They must render inside the workspace rather than opening a new page or immediately downloading.
-- Switch editing and reading views, then refresh a document URL. The current document and tab must be restored.
-- Use the file-tree context menu for new tab, copy, rename, move, and delete. Verify the operation on both clients.
-- Search for text and open a result.
-- Resize the browser or use a phone-sized viewport. Text must remain readable, with no unintended horizontal page overflow or dark management-page styling.
-- Open a note's version history and confirm that snapshot contents can be inspected. Restoring is a new synchronized edit.
-
-## 5. Plugin log and connection resilience
-
-- Run `Obsidian Sync Hub: Open sync log` twice. One panel must be reused, not duplicated.
-- Run manual sync and inspect success information. `Errors only` filters failures; the clear button empties the current session log.
-- Disconnect networking, edit a note, then reconnect. Confirm the outbox eventually synchronizes without losing or duplicating the edit.
-- Watch the log after a WebSocket interruption. A single disconnect should produce a single error; recovery is recorded only after the connection remains healthy. HTTP synchronization remains the correctness fallback.
-- Revoke the test API key and verify synchronization is rejected. Generate another key for subsequent testing.
-
-## Required before production use
-
-- Repeat concurrent editing on two real Obsidian devices, including same-path creation and rename/edit overlap.
-- Test long offline periods, process termination while writes are queued, external application bulk edits, and real iOS/Android Obsidian clients.
-- Verify snapshot retention expiry and delete/restore behavior against disposable data.
-- Obtain explicit upstream permission or replacement licensing for the vendored Obsidita code before publishing it.
-- Upgrade Next.js to a security-supported release and rerun the complete acceptance checklist. The current build warns about a known vulnerability.
-
-## Automated checks
-
-- `pnpm typecheck`
-- `pnpm test`: 16 tests pass.
-- `pnpm build`: production compilation succeeds after the Next.js security reminder; the security upgrade is still required.
+- UI sign-off belongs to the user. The screenshots and measurements record this engineering pass.
+- Physical iOS and Android Obsidian clients, simultaneous edits on two physical devices, prolonged offline operation across process termination, and retention expiry are outside the tested scenarios.
+- The event log stores delete records and the note history UI restores saved text. A dedicated trash browser, durable offline editing in the web client, and empty-folder synchronization remain gaps. Obsidian desktop offline outbox persistence and recovery were tested.
+- The Obsidita repository’s upstream README states MIT, and the inspected source lacks a license file. Public distribution still requires an explicit license grant or replacement.
