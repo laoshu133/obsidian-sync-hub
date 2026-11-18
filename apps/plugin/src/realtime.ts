@@ -1,6 +1,5 @@
 export class RealtimeConnection {
   private socket?: WebSocket;
-  private lastActivity = 0;
   private stopped = false;
   private connecting = false;
   private retryTimer?: ReturnType<typeof setTimeout>;
@@ -16,7 +15,6 @@ export class RealtimeConnection {
   ) {}
 
   activity(): void {
-    this.lastActivity = Date.now();
     this.connect();
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "activity" }));
   }
@@ -37,9 +35,7 @@ export class RealtimeConnection {
     this.connecting = true;
     void this.ticket().then((ticket) => {
       if (this.stopped) return;
-      const url = new URL(this.url);
-      url.searchParams.set("ticket", ticket);
-      this.socket = new WebSocket(url.toString());
+      this.socket = new WebSocket(this.url, `sync-hub.${ticket}`);
       this.socket.onopen = () => {
         if (!this.disconnected || this.stopped) return;
         this.recoveryTimer = setTimeout(() => {

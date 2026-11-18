@@ -1,15 +1,25 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
-function secret(): string { return process.env.REALTIME_SECRET ?? process.env.BOOTSTRAP_PASSWORD ?? "local-development"; }
-export function createRealtimeTicket(vaultName: string): string {
-  const expires = Date.now() + 60_000;
-  const payload = `${vaultName}.${expires}`;
-  return `${expires}.${createHmac("sha256", secret()).update(payload).digest("base64url")}`;
+interface Ticket {
+  prefix: string;
+  vault: string;
+  expires: number;
 }
-export function verifyRealtimeTicket(ticket: string, vaultName: string): boolean {
-  const [rawExpiry, signature] = ticket.split(".");
-  const expires = Number(rawExpiry);
-  if (!expires || expires < Date.now() || !signature) return false;
-  const expected = createHmac("sha256", secret()).update(`${vaultName}.${expires}`).digest("base64url");
-  return signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+
+const globals = globalThis as typeof globalThis & { syncHubTickets?: Map<string, Ticket> };
+const tickets = globals.syncHubTickets ??= new Map<string, Ticket>();
+
+export function createRealtimeTicket(vault: string, prefix: string): string {
+  const now = Date.now();
+  for (const [token, ticket] of tickets) if (ticket.expires < now) tickets.delete(token);
+  const token = randomBytes(32).toString("base64url");
+  tickets.set(token, { prefix, vault, expires: now + 60_000 });
+  return token;
+}
+
+export function consumeRealtimeTicket(token: string, vault: string): string | undefined {
+  const ticket = tickets.get(token);
+  if (!ticket || ticket.vault !== vault) return;
+  tickets.delete(token);
+  if (ticket.expires >= Date.now()) return ticket.prefix;
 }

@@ -3,15 +3,31 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { getDb } from "./db.js";
 import { apiKeys, vaults } from "./schema.js";
 
+async function findKey(prefix: string, vaultName: string) {
+  const [row] = await getDb().select({ keyHash: apiKeys.keyHash, username: apiKeys.username })
+    .from(apiKeys).innerJoin(vaults, and(eq(vaults.fullName, apiKeys.vaultName), eq(vaults.ownerUsername, apiKeys.username)))
+    .where(and(eq(apiKeys.vaultName, vaultName), eq(apiKeys.prefix, prefix),
+      or(gt(apiKeys.expiresAt, new Date()), isNull(apiKeys.expiresAt)))).limit(1);
+  return row;
+}
+
+export async function hasKeyAccess(prefix: string, vaultName: string): Promise<boolean> {
+  return Boolean(await findKey(prefix, vaultName));
+}
+
+export function requestKey(request: Request): string {
+  const authorization = request.headers.get("authorization");
+  return authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
+}
+
 export async function verifyToken(token: string, vaultName: string): Promise<boolean> {
-  if (!token.startsWith("osh_")) return false;
-  const digest = createHash("sha256").update(token).digest("hex");
-  const [key] = await getDb().select().from(apiKeys).where(and(eq(apiKeys.prefix, token.slice(0, 16)), or(gt(apiKeys.expiresAt, new Date()), isNull(apiKeys.expiresAt)))).limit(1);
-  if (!key || key.vaultName !== vaultName) return false;
-  const actual = Buffer.from(digest);
-  const expected = Buffer.from(key.keyHash);
+  if (!/^osh_[\w-]{43}$/.test(token)) return false;
+  const prefix = token.slice(0, 16);
+  const key = await findKey(prefix, vaultName);
+  if (!key) return false;
+  const actual = createHash("sha256").update(token).digest();
+  const expected = Buffer.from(key.keyHash, "hex");
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return false;
-  void getDb().update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.prefix, key.prefix));
-  const [vault] = await getDb().select().from(vaults).where(and(eq(vaults.fullName, vaultName), eq(vaults.ownerUsername, key.username))).limit(1);
-  return Boolean(vault);
+  await getDb().update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.prefix, prefix));
+  return true;
 }
