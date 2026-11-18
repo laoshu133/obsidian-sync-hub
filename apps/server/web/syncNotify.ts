@@ -53,24 +53,58 @@ export const runSync = async () => {
   }
 };
 
-export function useSyncNotifications(enabled = true) {
+export function useSyncNotifications() {
   useEffect(() => {
-    if (!enabled) return;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${location.host}/api/v1/realtime?vault=${encodeURIComponent(currentSyncHubVault())}`);
-    let timer = 0;
-    socket.onmessage = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        filesApi.getTree().then(useStore.getState().setTree, () => {});
-        window.dispatchEvent(new Event(NOTES_CHANGED));
-        window.dispatchEvent(new Event('sync-hub-change'));
-      }, 100);
-    };
-    return () => {
-      clearTimeout(timer);
-      socket.close();
-    };
-  }, [enabled]);
+    const url = `${protocol}//${location.host}/api/v1/realtime?vault=${encodeURIComponent(currentSyncHubVault())}`;
+    let socket: WebSocket | undefined;
+    let retry: number | undefined;
+    let stopped = false;
+    let refreshing = false;
 
+    const refresh = async (notifyChange = false) => {
+      if (stopped || refreshing || document.visibilityState !== 'visible') return;
+      refreshing = true;
+      try {
+        const tree = await filesApi.getTree();
+        if (stopped) return;
+        const previous = useStore.getState().tree;
+        const changed = tree.length !== previous.length || tree.some((file, index) => file.path !== previous[index]?.path);
+        if (changed) useStore.getState().setTree(tree);
+        window.dispatchEvent(new Event(NOTES_CHANGED));
+        if (changed || notifyChange) window.dispatchEvent(new Event('sync-hub-change'));
+      } catch {
+        // The next HTTP poll or visibility change retries.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const connect = () => {
+      socket = new WebSocket(url);
+      socket.onmessage = ({ data }) => {
+        try {
+          const { type } = JSON.parse(data);
+          if (type === 'ready' || type === 'changed') void refresh(type === 'changed');
+        } catch {
+          // HTTP polling remains active when realtime messages are unavailable.
+        }
+      };
+      socket.onclose = () => {
+        if (!stopped) retry = window.setTimeout(connect, 5000);
+      };
+    };
+
+    connect();
+    const poll = () => void refresh();
+    const timer = window.setInterval(poll, 5000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      clearTimeout(retry);
+      socket?.close();
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, []);
 }
