@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store';
+import { AccountMenu } from '@/components/account-menu';
 import { authApi, filesApi, settingsApi } from '../api';
 import { isImage } from '../attachments';
 import { openDailyNote, templateFiles, applyTemplate } from '../templates';
@@ -75,7 +76,7 @@ function useTemplatePicker() {
   return { open, dialog };
 }
 
-export default function Ribbon() {
+export default function Ribbon({ username }: { username: string }) {
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   const sidebarView = useStore((s) => s.sidebarView);
@@ -86,6 +87,7 @@ export default function Ribbon() {
 
   return (
     <div className="ribbon">
+      <a className="ribbon-brand" href="/" title="Obsidian Sync Hub" aria-label="Obsidian Sync Hub"><span>SH</span></a>
       <div className="ribbon-group">
         <button
           type="button"
@@ -138,15 +140,7 @@ export default function Ribbon() {
 
       <div className="ribbon-group bottom">
         <a className="ribbon-item" title="Vaults and API keys" aria-label="Vaults and API keys" href="/"><IconFolderOpen /></a>
-        <button
-          type="button"
-          className="ribbon-item"
-          title={t('auth.logout')}
-          aria-label={t('auth.logout')}
-          onClick={logout}
-        >
-          <IconLogout />
-        </button>
+        <AccountMenu username={username} />
       </div>
       {templates.dialog}
     </div>
@@ -184,10 +178,8 @@ export function SidebarFooter() {
         <IconTemplate size={16} />
       </button>
       <span className="sidebar-footer-spacer" />
-      <a className="icon-btn" title="Vaults and API keys" aria-label="Vaults and API keys" href="/"><IconFolderOpen size={16} /></a>
-      <button className="icon-btn" title={t('auth.logout')} onClick={logout}>
-        <IconLogout size={16} />
-      </button>
+      <a className="icon-btn" title="Vaults" aria-label="Vaults" href="/"><IconFolderOpen size={16} /></a>
+      <a className="icon-btn" title="API keys" aria-label="API keys" href="/keys"><IconSettings size={16} /></a>
       {templates.dialog}
     </div>
   );

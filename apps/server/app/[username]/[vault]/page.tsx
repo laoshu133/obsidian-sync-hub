@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
-import { Shell } from "@/components/shell";
 import { currentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { vaults } from "@/lib/schema";
@@ -16,5 +15,5 @@ export default async function NamedVaultPage({ params }: { params: Promise<{ use
   const [vault] = await getDb().select().from(vaults).where(and(eq(vaults.ownerUsername, user.username), eq(vaults.fullName, fullName))).limit(1);
   if (!vault) notFound();
   const files = await listVaultFiles(fullName);
-  return <div className="workspace-shell"><Shell user={user}><VaultEditor vaultId={fullName} initialFiles={files} vaultName={vault.name} initialPath="" /></Shell></div>;
+  return <VaultEditor vaultId={fullName} initialFiles={files} vaultName={vault.name} username={user.username} initialPath="" />;
 }

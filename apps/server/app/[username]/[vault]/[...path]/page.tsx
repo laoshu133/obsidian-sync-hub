@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
-import { Shell } from "@/components/shell";
 import { currentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { vaults } from "@/lib/schema";
@@ -19,5 +18,5 @@ export default async function DocumentPage({ params }: { params: Promise<{ usern
   const files = await listVaultFiles(fullName);
   const documentPath = pathFromSegments(path);
   if (!files.some((file) => file.path === documentPath)) notFound();
-  return <div className="workspace-shell"><Shell user={user}><VaultEditor vaultId={fullName} initialFiles={files} vaultName={vault.name} initialPath={documentPath} /></Shell></div>;
+  return <VaultEditor vaultId={fullName} initialFiles={files} vaultName={vault.name} username={user.username} initialPath={documentPath} />;
 }

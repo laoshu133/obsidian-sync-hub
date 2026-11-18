@@ -90,7 +90,7 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .markdown-preview input[type="checkbox"] { accent-color: var(--primary); margin-right: .4rem; }
 .sync-hub-workspace .editor-cm .cm-editor { min-height: 100%; }
 
-.sync-hub-workspace { height: calc(100dvh - 65px); min-height: 420px; overflow: hidden; }
+.sync-hub-workspace { height: 100dvh; min-height: 0; overflow: hidden; }
 .sync-hub-workspace .app-container { height: 100%; min-height: 0; }
 .sync-hub-workspace .sync-hub-status-row { background: var(--background-primary); }
 .sync-hub-workspace .sync-hub-status-row .status-bar { border-top: 0; }
@@ -98,12 +98,32 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .sync-hub-updated { padding: 0 10px; color: var(--text-faint); font-size: 12px; white-space: nowrap; }
 .image-viewer video { max-width: 100%; max-height: 100%; }
 .image-viewer audio { width: min(600px, 90%); }
-@media (max-width: 767px) { .sync-hub-workspace { height: calc(100dvh - 129px); } }
-
-.workspace-shell > .shell { display: block; }
-.workspace-shell > .shell > aside { display: flex; height: 40px; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #3c3c3c; padding: 0 12px; }
-.workspace-shell > .shell > aside > div:first-child { height: auto; padding: 0; font-size: 12px; }
-.workspace-shell > .shell > aside > nav { padding: 0; gap: 12px; }
-.workspace-shell > .shell > aside > nav > a { padding: 2px 0; font-size: 12px; }
-.workspace-shell > .shell > aside > div:last-child { display: none; }
-.workspace-shell .sync-hub-workspace { height: calc(100dvh - 41px); min-height: 360px; }
+.hub-shell { display: flex; height: 100dvh; min-height: 0; overflow: hidden; }
+.hub-ribbon { display: flex; flex: none; flex-direction: column; align-items: center; width: 48px; border-right: 1px solid var(--background-modifier-border); background: var(--background-secondary); padding: 10px 0; }
+.hub-ribbon .ribbon-brand { margin-bottom: 24px; }
+.hub-main { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.hub-header { display: flex; min-height: 44px; align-items: center; border-bottom: 1px solid var(--background-modifier-border); padding: 0 24px; background: var(--background-primary); }
+.hub-product { color: var(--text-normal); font-size: 13px; font-weight: 600; }
+.hub-page { margin-left: 12px; color: var(--text-faint); font-size: 12px; }
+.hub-page::before { content: '/'; margin-right: 12px; }
+.hub-shell .hub-content { flex: 1; overflow: auto; padding: 24px; }
+.hub-shell.hub-shell { height: 100dvh; min-height: 0; }
+.hub-shell .hub-content > div { width: 100%; }
+.hub-shell .hub-content [class*="p-5"] { padding: 20px; }
+.hub-shell .hub-content [class*="p-6"] { padding: 24px; }
+.hub-shell .hub-content [class*="lg\\:p-8"] { padding: 32px; }
+.hub-shell .hub-content [class*="mb-6"] { margin-bottom: 24px; }
+.hub-content h1 { color: var(--text-normal); }
+.hub-content p { color: var(--text-muted); }
+.hub-content .bg-card { background: var(--background-secondary); border-color: var(--background-modifier-border); }
+.hub-content .text-muted-foreground { color: var(--text-muted); }
+.hub-content input, .hub-content button, .hub-content select { color: var(--text-normal); }
+.hub-content input, .hub-content [data-slot="select-trigger"] { background: var(--background-primary); border-color: var(--background-modifier-border); }
+.hub-content code { background: var(--background-tertiary); color: var(--text-normal); }
+.hub-content table { color: var(--text-normal); }
+.hub-content table tbody tr { border-color: var(--background-modifier-border); }
+.account-trigger { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: var(--text-faint); cursor: pointer; }
+.account-trigger:hover { color: var(--text-normal); }
+.account-menu { min-width: 180px; border-color: var(--background-modifier-border); background: var(--background-secondary); color: var(--text-normal); }
+.account-menu a, .account-menu button { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+body:has(.hub-shell) { height: 100dvh; background: var(--background-primary); overflow: hidden; }

@@ -10,10 +10,11 @@ import "@/web/styles/obsidian.scoped.css";
 
 type FileEntry = { path: string; kind: string };
 
-export function VaultEditor({ vaultId, initialFiles, initialPath = "" }: {
+export function VaultEditor({ vaultId, initialFiles, initialPath = "", username }: {
   vaultId: string;
   initialFiles: FileEntry[];
   vaultName: string;
+  username: string;
   initialPath?: string;
 }) {
   const setTree = useStore((state) => state.setTree);
@@ -54,5 +55,5 @@ export function VaultEditor({ vaultId, initialFiles, initialPath = "" }: {
     setPath: (path: string) => useStore.getState().openFile(path, path.split("/").pop() ?? path),
   }), [vaultId, initialPath]);
 
-  return <SyncHubContext.Provider value={context}><div className="sync-hub-workspace"><MainLayout /></div></SyncHubContext.Provider>;
+  return <SyncHubContext.Provider value={context}><div className="sync-hub-workspace"><MainLayout username={username} /></div></SyncHubContext.Provider>;
 }

@@ -125,7 +125,7 @@ export default function App() {
             </div>
           }
         >
-          <MainLayout />
+          <MainLayout username="" />
         </Suspense>
       )}
     </>

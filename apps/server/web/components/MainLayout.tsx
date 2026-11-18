@@ -115,7 +115,7 @@ function SidebarResizer() {
   );
 }
 
-export default function MainLayout() {
+export default function MainLayout({ username }: { username: string }) {
   const syncHub = useSyncHub();
   const activeTab = useStore((s) => s.activeTab);
   const editMode = useStore((s) => s.editMode);
@@ -193,7 +193,7 @@ export default function MainLayout() {
 
   return (
     <div className={`app-container ${mobile ? 'is-mobile' : ''}`}>
-      {showRibbon && !mobile && <Ribbon />}
+      {showRibbon && !mobile && <Ribbon username={username} />}
       <div className="main-content">
         {mobile && sidebarOpen && (
           <div className="sidebar-backdrop" onClick={() => useStore.setState({ sidebarOpen: false })} />
