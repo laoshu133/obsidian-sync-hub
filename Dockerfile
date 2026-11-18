@@ -8,18 +8,13 @@ COPY apps/server/package.json apps/server/
 RUN pnpm install --frozen-lockfile --filter @sync-hub/server... \
     --network-concurrency=1 --child-concurrency=1
 
-FROM deps AS build
-ENV NODE_OPTIONS=--max-old-space-size=1536
-ENV NEXT_PRIVATE_WORKERS=1
+FROM deps AS runtime
 COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/server ./apps/server
-RUN pnpm --filter @sync-hub/server build
+RUN NODE_OPTIONS=--max-old-space-size=1536 NEXT_PRIVATE_WORKERS=1 pnpm --filter @sync-hub/server build \
+    && rm -rf apps/server/.next/cache
 
-FROM node:24-bookworm-slim AS runtime
-WORKDIR /app
 ENV NODE_ENV=production
-RUN corepack enable
-COPY --from=build /app /app
 EXPOSE 3000
 CMD ["sh", "-c", "pnpm --filter @sync-hub/server start"]
