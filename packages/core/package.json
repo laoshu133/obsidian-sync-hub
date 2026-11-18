@@ -1,0 +1,23 @@
+{
+  "name": "@sync-hub/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./plugin": "./src/plugin.ts"
+  },
+  "dependencies": {
+    "@sync-hub/protocol": "workspace:*",
+    "loro-crdt": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

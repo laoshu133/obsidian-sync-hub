@@ -1,0 +1,6 @@
+node_modules
+.git
+.next
+dist
+apps/plugin/main.js
+.env

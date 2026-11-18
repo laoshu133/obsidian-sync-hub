@@ -1,0 +1,22 @@
+{
+  "name": "obsidian-sync-hub",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @sync-hub/plugin build && pnpm --filter @sync-hub/server build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "dev": "pnpm --filter @sync-hub/server dev",
+    "dev:plugin": "pnpm --filter @sync-hub/plugin dev",
+    "db:generate": "pnpm --filter @sync-hub/server db:generate",
+    "db:migrate": "pnpm --filter @sync-hub/server db:migrate"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.0.18"
+  }
+}

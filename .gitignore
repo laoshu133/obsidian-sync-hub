@@ -1,0 +1,12 @@
+node_modules/
+.next/
+dist/
+build/
+.env
+.env.local
+*.tsbuildinfo
+apps/plugin/main.js
+apps/plugin/data.json
+.DS_Store
+apps/server/dist/
+apps/server/web/styles/obsidian.scoped.css

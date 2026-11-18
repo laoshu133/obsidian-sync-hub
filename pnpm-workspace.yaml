@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  loro-crdt: 1.17.1
+  typescript: 5.9.3
+  vitest: 4.0.18
