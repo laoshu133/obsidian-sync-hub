@@ -4,6 +4,7 @@ import { getDb } from "./db";
 import { createWebEvent } from "./edit";
 import { trashDismissals, vaults } from "./schema";
 import { commitVaultEvents, type VaultTransaction } from "./sync";
+import { listActiveFiles } from "./vault";
 import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "./vault-history";
 
 type VaultEvent = Awaited<ReturnType<typeof loadVaultEvents>>[number];
@@ -60,6 +61,11 @@ export async function editTrash(name: string, operation: "restore" | "purge" | "
       await tx.insert(trashDismissals).values({ vaultName: name, eventId: entry.eventId }).onConflictDoNothing();
       return [];
     }
+
+    const pathConflict = listActiveFiles(events).some(({ path }) =>
+      path.startsWith(`${entry.path}/`) || entry.path.startsWith(`${path}/`),
+    );
+    if (pathConflict) throw new Error("The original path is occupied by a file or folder");
 
     const beforeDelete = events.filter((event) => event.cursor < entry.cursor);
     const history = fileHistory(beforeDelete, entry.path);

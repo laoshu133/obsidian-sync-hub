@@ -257,25 +257,21 @@ button.tree-chevron:focus-visible,
 }
 
 .trash-item-actions {
-  display: none;
+  display: inline-flex;
+  flex: none;
   gap: 2px;
 }
 
-.trash-item:hover .trash-item-actions,
-.trash-item:focus-within .trash-item-actions {
-  display: inline-flex;
-}
-
-/* Pantallas táctiles: sin hover, los botones siempre visibles */
-@media (hover: none) {
-  .trash-item-actions {
-    display: inline-flex;
-  }
-}
-
 .trash-item-actions .icon-btn {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+}
+
+@media (pointer: coarse) {
+  .trash-item-actions .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* Search panel */

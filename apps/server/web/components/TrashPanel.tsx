@@ -50,12 +50,13 @@ export default function TrashPanel() {
   return (
     <>
       <div className="sidebar-toolbar">
-        <button className="icon-btn" title={t('common.refresh')} onClick={load}>
+        <button className="icon-btn" title={t('common.refresh')} aria-label={t('common.refresh')} onClick={load}>
           <IconSync size={16} />
         </button>
         <button
           className="icon-btn"
           title={t('trash.empty')}
+          aria-label={t('trash.empty')}
           disabled={!items?.length}
           onClick={() => setConfirm({ type: 'empty' })}
         >
@@ -102,7 +103,7 @@ export default function TrashPanel() {
                   <span className="search-result-folder">{folder || '/'}</span>
                 </span>
                 <span className="trash-item-actions">
-                  <button className="icon-btn" title={t('trash.restore')} disabled={busy} onClick={() => restore(item)}>
+                  <button className="icon-btn" title={t('trash.restore')} aria-label={`Restore ${item.name}`} disabled={busy} onClick={() => restore(item)}>
                     <IconRestore size={14} />
                   </button>
                   <button
