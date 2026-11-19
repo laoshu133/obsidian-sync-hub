@@ -1,6 +1,10 @@
 # Obsidian Sync Hub acceptance
 
-## 2026-11-19 first registration
+## 2026-11-19 registration update
+
+The login and registration pages use the same flow on empty and populated databases. Removing registration-order privileges was verified with a new account on an empty isolated database. The browser reached Access pending, the Vault API returned 403, and the account remained a Guest after the startup check ran again. Chromium verified desktop registration and the 390×844 pending screen.
+
+## Earlier 2026-11-19 first registration
 
 On an empty database, the normal registration form creates the first administrator. Subsequent registrations create Guests. Chromium verified the first account reached User management and the next account reached Access pending. Guest Vault requests returned 403. The registration and approval pages fit within 390×844 without horizontal overflow. Two concurrent submissions to an empty fixture database created one Administrator and one Guest and signed both accounts in. All 17 tests passed, along with type checking, the production build, and Compose configuration validation.
 

@@ -41,7 +41,7 @@ HTTP works alone. WebSocket notifies active clients of new events and serves pul
 
 The web application uses username/password and revocable HTTP-only sessions. Plugins use vault-scoped API keys directly. The server stores API key hashes and displays a newly generated key in the current page until dismissal or reload. HTTPS deployments set Secure on the session cookie through the TLS proxy. The plugin exchanges its API key for a short-lived, single-use WebSocket ticket. The current plugin sends the ticket in the WebSocket subprotocol. Both transports check vault ownership and revocation.
 
-On an empty database, the first successful registration creates the administrator and marks setup complete in a single database transaction. All subsequent registrations create Guests. Guests can sign in to check approval status. Users and administrators can access their own vaults. Administrator settings expose account details and read-only vault summaries across accounts. Role changes are recorded and serialized so at least one administrator remains. Demoting an account to Guest revokes its device keys and closes its realtime connections.
+Public registration creates Guest accounts with the submitted username and password. Registering the first account marks the role migration complete so later startups preserve its assigned role. Guests can sign in to check approval status. Users and administrators can access their own vaults. Administrator settings expose account details and read-only vault summaries across accounts. Role changes are recorded and serialized so at least one administrator remains. Demoting an account to Guest revokes its device keys and closes its realtime connections.
 
 ## Recovery
 
