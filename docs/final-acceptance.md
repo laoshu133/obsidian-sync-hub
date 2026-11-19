@@ -1,6 +1,14 @@
 # Obsidian Sync Hub acceptance
 
-## 2026-11-19 local deployment
+## 2026-11-19 navigation update
+
+The deployed Docker image is `sha256:f78e6d7d5613ac21a9e225ece7186cd11a8aa0bc94222b47f472e9954e056173`, built at `44cbe71`. The original database volume still contains its four sync events. The backup from before migration `0003_vault_navigation` is at `~/.local/state/obsidian-sync-hub/2026-11-19/navigation/before-navigation.dump`.
+
+- Desktop Chromium verified the login logo, favicon, one-row-per-vault home, and the link to connection instructions in API keys. The deployed `/vaults` and `/docs` URLs redirect to the corresponding current pages.
+- Chromium at 390×844 showed all nine vault controls and no horizontal overflow. The mobile trash and bookmarks panels opened from the ribbon. Screenshots and measurements are saved under `~/.local/state/obsidian-sync-hub/2026-11-19/navigation/`.
+- The isolated vault verified sidebar controls, nested-tag search, bookmark creation, short-link copy and resolution, rename tracking, template insertion, daily note creation and reopening, and trash restore and dismissal. Type checking, 17 tests, and the production Docker build passed.
+
+## Earlier 2026-11-19 deployment
 
 The Docker application is available at [http://172.16.33.3:3001/](http://172.16.33.3:3001/). The installed server image is `sha256:e2699559b55f819eda0abbce1d819d3d91860d98882e752a738889b98e8343e6`, built at `4e2b3c5` with Next.js 16.4.6. Desktop plugin acceptance used the plugin built at `3550748`.
 
@@ -27,5 +35,5 @@ Local screenshots and geometry measurements are under `~/.local/state/obsidian-s
 
 - UI sign-off belongs to the user. The screenshots and measurements record this engineering pass.
 - Physical iOS and Android Obsidian clients, simultaneous edits on two physical devices, prolonged offline operation across process termination, and retention expiry are outside the tested scenarios.
-- The event log stores delete records and the note history UI restores saved text. A dedicated trash browser, durable offline editing in the web client, and empty-folder synchronization remain gaps. Obsidian desktop offline outbox persistence and recovery were tested.
+- The event log stores delete records and the note history UI restores saved text. Durable offline editing in the web client and empty-folder synchronization remain gaps. Obsidian desktop offline outbox persistence and recovery were tested.
 - The Obsidita repository’s upstream README states MIT, and the inspected source lacks a license file. Public distribution still requires an explicit license grant or replacement.

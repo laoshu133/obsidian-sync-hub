@@ -13,9 +13,11 @@ Obsidian Sync Hub provides local-first sync and web editing for Obsidian vaults.
 
 ## Web workspace
 
-The authenticated App Router group mounts one `MainLayout` with the SVG home link, vault list, and Settings. Desktop uses a left rail. At 768px and below the same controls occupy top and bottom rows and the page body occupies the full width. Settings owns its Account, API keys, and Connection guide navigation. Shared tokens define the typography, background, borders, and controls. Scoped Obsidita styles apply inside the editor and its dialog boundary.
+The authenticated App Router group mounts one `MainLayout` with the SVG home link, vault commands, Settings, and sign-out. Desktop uses a left rail. At 768px and below the same controls occupy top and bottom rows and the page body occupies the full width. Settings contains Account and API keys, with connection instructions on the API keys page. Shared tokens define the typography, background, borders, and controls. Scoped Obsidita styles apply inside the editor and its dialog boundary.
 
-The owned vault route establishes the active vault. The home route opens a single vault automatically and shows a chooser for zero or multiple vaults. Cross-vault navigation loads a fresh editor document to isolate Obsidita's per-document store and queued saves. The note path in the URL restores the active note after a reload.
+The owned vault route establishes the active vault. The home route always shows the user’s vaults, including the file count and latest activity for each. Sign-in opens the only vault automatically when the account has exactly one. Cross-vault navigation loads a fresh editor document to isolate Obsidita's per-document store and queued saves. The note path in the URL restores the active note after a reload.
+
+Vault navigation follows the order in Obsidita's default ribbon at `fde9a71`. Sync Hub stores bookmarks and short links per vault, and updates their target paths when a file is renamed. Short links use the same session and vault ownership checks as regular note URLs. Daily notes default to a root-level `YYYY-MM-DD.md` file. The template picker prefers the `Templates/` folder and falls back to other Markdown files.
 
 ## Resource model
 
@@ -41,7 +43,7 @@ The web application uses username/password and revocable HTTP-only sessions. Plu
 
 ## Recovery
 
-Every committed content event creates a historical snapshot. Snapshots have a configurable retention period. Restoration is a new normal sync event, not a database rewrite. The web workspace can inspect and restore text snapshots, including versions from before a rename. Deletes remain represented in the event log. A trash browser is still pending.
+Every committed content event creates a historical snapshot. Snapshots have a configurable retention period. Restoration is a new normal sync event, not a database rewrite. The web workspace can inspect and restore text snapshots, including versions from before a rename. The trash view lists recent file deletions. Restore appends an upsert to the vault event log. Removing an entry from the view records its dismissal and preserves retained history.
 
 ## Before production
 
