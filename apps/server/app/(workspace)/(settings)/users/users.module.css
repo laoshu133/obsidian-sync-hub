@@ -1,0 +1,54 @@
+.userLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.userLink:hover {
+  border-color: var(--text-accent);
+}
+
+.detailTitle {
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.vaults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px 14px;
+  align-items: baseline;
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 10px 0;
+}
+
+.vault strong {
+  overflow-wrap: anywhere;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .vault {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .vault > :last-child {
+    grid-column: 1 / -1;
+  }
+}

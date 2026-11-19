@@ -7,12 +7,23 @@ import { listActiveFiles } from "./vault";
 
 export const loadAccountVaults = cache(async () => {
   const user = await requirePageUser();
-  return getDb().select({ name: vaults.name, fullName: vaults.fullName, createdAt: vaults.createdAt })
-    .from(vaults).where(eq(vaults.ownerUsername, user.username)).orderBy(asc(vaults.name));
+  return listAccountVaults(user.username);
 });
 
+function listAccountVaults(username: string) {
+  return getDb().select({ name: vaults.name, fullName: vaults.fullName, createdAt: vaults.createdAt })
+    .from(vaults).where(eq(vaults.ownerUsername, username)).orderBy(asc(vaults.name));
+}
+
 export async function loadVaultSummaries() {
-  const items = await loadAccountVaults();
+  return summarizeVaults(await loadAccountVaults());
+}
+
+export async function loadManagedVaultSummaries(username: string) {
+  return summarizeVaults(await listAccountVaults(username));
+}
+
+async function summarizeVaults(items: Awaited<ReturnType<typeof listAccountVaults>>) {
   if (!items.length) return [];
   const events = await getDb().select({
     vaultName: syncEvents.vaultName, operation: syncEvents.operation,
@@ -31,6 +42,7 @@ export async function loadVaultSummaries() {
     return {
       ...vault,
       fileCount: listActiveFiles(history).length,
+      lastSyncedAt: history.at(-1)?.createdAt ?? null,
       updatedAt: history.at(-1)?.createdAt ?? vault.createdAt,
     };
   });
