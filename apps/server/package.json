@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/scope-css.mjs && NEXT_DISABLE_TURBOPACK=1 node esbuild.node.mjs && node server.mjs",
+    "dev": "node scripts/scope-css.mjs && NEXT_DISABLE_TURBOPACK=1 node esbuild.node.mjs && node --env-file-if-exists=.env.local server.mjs",
     "build": "node scripts/scope-css.mjs && node esbuild.node.mjs && next build --webpack",
     "start": "node scripts/scope-css.mjs && node esbuild.node.mjs && NODE_ENV=production node server.mjs",
     "typecheck": "tsc --noEmit",

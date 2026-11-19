@@ -25,13 +25,14 @@ Open `http://localhost:3000`, sign in using `BOOTSTRAP_USERNAME` and `BOOTSTRAP_
 
 ## Develop
 
+Start a PostgreSQL server and create a development database. Set `DATABASE_URL`, `BOOTSTRAP_USERNAME`, and `BOOTSTRAP_PASSWORD` in `apps/server/.env.local`. Set `PORT=3002` there if port 3000 is already in use. The application applies migrations when it starts.
+
 ```sh
 pnpm install
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm dev
+npm run dev
 ```
+
+Run `pnpm typecheck`, `pnpm test`, and `pnpm build` to check changes.
 
 The plugin build produces `apps/plugin/main.js`. Install it alongside `manifest.json` and `styles.css` in a test vault's `.obsidian/plugins/obsidian-sync-hub/` directory.
 
