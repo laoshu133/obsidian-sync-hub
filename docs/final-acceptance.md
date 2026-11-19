@@ -1,5 +1,20 @@
 # Obsidian Sync Hub acceptance
 
+## 2026-11-19 account setup and roles
+
+The development app runs on the host at [http://localhost:3002/login](http://localhost:3002/login) with the shared PostgreSQL service. Migration `0004_account_roles.sql` applied successfully. The existing development account `admin` was selected with `LEGACY_ADMIN_USERNAME`. The old Kiri application and database containers were removed. The former database volume is retained.
+
+| Area | Evidence |
+| --- | --- |
+| First run | Desktop Chromium opened setup from the login URL. An invalid token was rejected. A valid token created the administrator and opened the workspace. Two simultaneous setup submissions against a fresh database created one administrator and issued one session. |
+| Registration and roles | Chromium registered a Guest, showed the approval screen, approved the account as a User, and saved its display name. A User could create a Vault and open its workspace. The last administrator could not be demoted. |
+| Isolation | A Guest's authenticated Vault API call returned 403. A User's attempt to open user management returned 404. An administrator could read another account's Vault name and file count in User management. A direct request for the other account's note returned 404. |
+| Sync | Before demotion, the fixture device could pull the web-created Loro note over HTTP and WebSocket. Replaying the same event added zero events. On demotion to Guest both live connections closed with code 1008. The revoked device key returned 401 for HTTP pull and realtime tickets, including after approval was restored. The fixture note retained its content. |
+| Legacy upgrade | An isolated database at migration 0003 preserved existing password hashes, Vault ownership, and device keys. The selected account became Administrator and other accounts became Users. Repeating startup preserved those roles. |
+| Layout and build | Chromium desktop at 1320×897 and mobile emulation at 390×844 covered setup, pending approval, and user management. The mobile screens measured 390px across with no horizontal overflow. All 17 tests passed, as did type checking, the production build, and Compose configuration validation. |
+
+Screenshots and verification records are under `~/.local/state/obsidian-sync-hub/2026-11-19/accounts/`. The sync regression used an isolated database and a protocol client. Physical mobile and desktop Obsidian clients were outside this account release's test runs. Immediate WebSocket disconnection was verified in the deployed single-process server.
+
 ## 2026-11-19 navigation update
 
 The deployed Docker image is `sha256:f78e6d7d5613ac21a9e225ece7186cd11a8aa0bc94222b47f472e9954e056173`, built at `44cbe71`. The original database volume still contains its four sync events. The backup from before migration `0003_vault_navigation` is at `~/.local/state/obsidian-sync-hub/2026-11-19/navigation/before-navigation.dump`.
@@ -10,7 +25,7 @@ The deployed Docker image is `sha256:f78e6d7d5613ac21a9e225ece7186cd11a8aa0bc942
 
 ## Earlier 2026-11-19 deployment
 
-The Docker application is available at [http://172.16.33.3:3001/](http://172.16.33.3:3001/). The installed server image is `sha256:e2699559b55f819eda0abbce1d819d3d91860d98882e752a738889b98e8343e6`, built at `4e2b3c5` with Next.js 16.4.6. Desktop plugin acceptance used the plugin built at `3550748`.
+The Docker application was available at [http://172.16.33.3:3001/](http://172.16.33.3:3001/). The installed server image is `sha256:e2699559b55f819eda0abbce1d819d3d91860d98882e752a738889b98e8343e6`, built at `4e2b3c5` with Next.js 16.4.6. Desktop plugin acceptance used the plugin built at `3550748`.
 
 The app uses the existing PostgreSQL container and volume `obsidian-sync-hub_postgres_data`. The migration changed the sync-event primary key to `(vault_name, cursor)`. All four existing events were present after migration. The original app container is stopped under `obsidian-sync-hub-app-before-refactor`. The pre-migration `pg_dump -Fc` archive was checked with `pg_restore -l` and saved with owner-only permissions at `~/.local/state/obsidian-sync-hub/2026-11-19/before-refactor.dump`.
 

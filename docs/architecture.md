@@ -41,6 +41,8 @@ HTTP works alone. WebSocket notifies active clients of new events and serves pul
 
 The web application uses username/password and revocable HTTP-only sessions. Plugins use vault-scoped API keys directly. The server stores API key hashes and displays a newly generated key in the current page until dismissal or reload. HTTPS deployments set Secure on the session cookie through the TLS proxy. The plugin exchanges its API key for a short-lived, single-use WebSocket ticket. The current plugin sends the ticket in the WebSocket subprotocol. Both transports check vault ownership and revocation.
 
+On an empty database, the setup action uses a server-configured token and a single database transaction to create the first administrator and mark setup complete. Open registration creates Guests after setup. Guests can sign in to check approval status. Users and administrators can access their own vaults. Administrator settings expose account details and read-only vault summaries across accounts. Role changes are recorded and serialized so at least one administrator remains. Demoting an account to Guest revokes its device keys and closes its realtime connections.
+
 ## Recovery
 
 Every committed content event creates a historical snapshot. Snapshots have a configurable retention period. Restoration is a new normal sync event, not a database rewrite. The web workspace can inspect and restore text snapshots, including versions from before a rename. The trash view lists recent file deletions. Restore appends an upsert to the vault event log. Removing an entry from the view records its dismissal and preserves retained history.

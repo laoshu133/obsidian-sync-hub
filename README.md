@@ -17,15 +17,17 @@ This is an early development version. Do not use it as the only copy of a produc
 
 ```sh
 cp .env.example .env
-# Set a strong BOOTSTRAP_PASSWORD and database credentials.
+# Set database credentials and SITE_SETUP_TOKEN. Generate a token with openssl rand -hex 32.
 docker compose up -d --build
 ```
 
-Open `http://localhost:3000`, sign in using `BOOTSTRAP_USERNAME` and `BOOTSTRAP_PASSWORD`, create a vault, then generate and copy a vault-scoped API key. The plugin connects with that API key plus `username/vaultname`; the account-connection flow has been removed.
+Open `http://localhost:3000` and enter the setup token on the first-run page. Create the administrator account, then remove `SITE_SETUP_TOKEN` from the environment. Subsequent signups have the Guest role until an administrator approves them in **Settings → User management**. Approved users can create a vault and generate a device API key. In Obsidian, enter that key and the vault ID in `username/vaultname` form.
+
+For an existing installation, set `LEGACY_ADMIN_USERNAME` to the username of the account that should become the first administrator before starting the upgraded server. The account keeps its password and vaults. Other existing accounts become Users and keep their device keys. You can remove `LEGACY_ADMIN_USERNAME` after the first successful start.
 
 ## Develop
 
-Start a PostgreSQL server and create a development database. Set `DATABASE_URL`, `BOOTSTRAP_USERNAME`, and `BOOTSTRAP_PASSWORD` in `apps/server/.env.local`. Set `PORT=3002` there if port 3000 is already in use. The application applies migrations when it starts.
+Create a project database on the shared development PostgreSQL service. Set `DATABASE_URL` in `apps/server/.env.local`, plus `SITE_SETUP_TOKEN` for an empty database or `LEGACY_ADMIN_USERNAME` when upgrading an existing one. Set `PORT=3002` there if port 3000 is already in use. The application applies migrations when it starts.
 
 ```sh
 pnpm install
