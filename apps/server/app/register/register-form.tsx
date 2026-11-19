@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function RegisterForm({ showSignIn }: { showSignIn: boolean }) {
+export function RegisterForm() {
   const [error, action, pending] = useActionState(registerAction, null);
   return <form action={action} className="mt-6 grid gap-4">
     <div className="grid gap-2"><Label htmlFor="username">Username</Label><Input id="username" name="username" maxLength={39} autoComplete="username" autoCapitalize="none" required /></div>
@@ -18,6 +18,6 @@ export function RegisterForm({ showSignIn }: { showSignIn: boolean }) {
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <Button disabled={pending}>{pending ? "Creating..." : "Create account"}</Button>
-    {showSignIn && <Link href="/login" className="text-center text-sm text-muted-foreground hover:text-foreground">Back to sign in</Link>}
+    <Link href="/login" className="text-center text-sm text-muted-foreground hover:text-foreground">Back to sign in</Link>
   </form>;
 }

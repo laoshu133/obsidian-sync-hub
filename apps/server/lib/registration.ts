@@ -6,12 +6,6 @@ import { siteSetup, users } from "./schema.js";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
-export async function readSiteSetup() {
-  const [state] = await getDb().select().from(siteSetup);
-  if (!state) throw new Error("Site setup migration is missing");
-  return state;
-}
-
 export async function lockSiteSetup(tx: Transaction) {
   const [state] = await tx.select().from(siteSetup).for("update");
   if (!state) throw new Error("Site setup migration is missing");
@@ -45,8 +39,8 @@ export async function registerAccount(form: FormData) {
   const passwordHash = await argon2.hash(password);
   return getDb().transaction(async (tx) => {
     const { initialized } = await lockSiteSetup(tx);
-    const [created] = await tx.insert(users).values({ username, passwordHash, role: initialized ? "guest" : "admin" })
-      .onConflictDoNothing().returning({ username: users.username, role: users.role });
+    const [created] = await tx.insert(users).values({ username, passwordHash, role: "guest" })
+      .onConflictDoNothing().returning({ username: users.username });
     if (!created) return { error: "This username is already registered" };
     if (!initialized) await tx.update(siteSetup).set({ initialized: true });
     return created;
