@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
-import { VaultList, loadAccountVaults } from "@/features/vault/vault-list";
+import { VaultList } from "@/features/vault/vault-list";
+import { loadVaultSummaries } from "@/lib/account-vaults";
 
 export default async function Home() {
-  const items = await loadAccountVaults();
-  if (items.length === 1) redirect(`/${items[0].fullName}`);
-  return <VaultList items={items} welcome />;
+  return <VaultList items={await loadVaultSummaries()} />;
 }

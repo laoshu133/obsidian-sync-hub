@@ -17,7 +17,9 @@ export async function loginAction(_previous: string | null, form: FormData): Pro
   const [user] = await getDb().select().from(users).where(eq(users.username, username)).limit(1);
   if (!user || !await argon2.verify(user.passwordHash, password)) return "Invalid username or password";
   await createSession(user.username);
-  redirect("/");
+  const owned = await getDb().select({ name: vaults.fullName }).from(vaults)
+    .where(eq(vaults.ownerUsername, user.username)).limit(2);
+  redirect(owned.length === 1 ? `/${owned[0].name}` : "/");
 }
 
 export async function registerAction(_previous: string | null, form: FormData): Promise<string | null> {
@@ -56,7 +58,6 @@ export async function createVaultAction(_previous: string | null, form: FormData
   if (!created) return "A vault with this name already exists";
 
   revalidatePath("/");
-  revalidatePath("/vaults");
   redirect(`/${fullName}`);
 }
 

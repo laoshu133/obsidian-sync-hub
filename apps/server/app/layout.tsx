@@ -7,6 +7,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Obsidian Sync Hub",
+  icons: { icon: { url: "/sync-hub.svg", type: "image/svg+xml" } },
   description: "Self-hosted sync and web editing for Obsidian vaults",
 };
 

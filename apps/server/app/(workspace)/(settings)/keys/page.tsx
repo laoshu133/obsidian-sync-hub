@@ -3,7 +3,7 @@ import { revokeApiKeyAction } from "@/lib/actions";
 import { requirePageUser } from "@/lib/page-user";
 import { getDb } from "@/lib/db";
 import { apiKeys } from "@/lib/schema";
-import { loadAccountVaults } from "@/features/vault/vault-list";
+import { loadAccountVaults } from "@/lib/account-vaults";
 import surface from "@/components/surface.module.css";
 import { CreateKeyForm } from "./create-key-form";
 import styles from "./keys.module.css";
@@ -27,7 +27,16 @@ export default async function KeysPage() {
     </header>
     <div className={surface.stack}>
       {vaults.length ? <CreateKeyForm vaults={vaults.map((vault) => vault.fullName)} />
-        : <p className={surface.panel}><a className={surface.inlineLink} href="/vaults">Create a vault</a> to generate its first key.</p>}
+        : <p className={surface.panel}><a className={surface.inlineLink} href="/">Create a vault</a> to generate its first key.</p>}
+      <section id="connect-obsidian" className={surface.panel}>
+        <h2>Connect Obsidian</h2>
+        <ol className={surface.guide}>
+          <li>Install and enable the Obsidian Sync Hub plugin in the local vault.</li>
+          <li>Generate and copy a device key for the vault you want to sync.</li>
+          <li>In the plugin, enter this server’s base URL, the exact <code>username/vaultname</code>, and the device key.</li>
+          <li>Run <strong>Sync now</strong>. If you change the vault ID, reload the plugin first. Use <strong>Open sync log</strong> to check the result.</li>
+        </ol>
+      </section>
       <section className={surface.panel}>
         <h2>Device keys</h2>
         {keys.length ? <ul className={styles.keys}>

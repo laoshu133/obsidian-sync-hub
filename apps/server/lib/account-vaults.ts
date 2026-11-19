@@ -1,0 +1,36 @@
+import { asc, eq, inArray } from "drizzle-orm";
+import { getDb } from "./db";
+import { requirePageUser } from "./page-user";
+import { syncEvents, vaults } from "./schema";
+import { listActiveFiles } from "./vault";
+
+export async function loadAccountVaults() {
+  const user = await requirePageUser();
+  return getDb().select({ name: vaults.name, fullName: vaults.fullName, createdAt: vaults.createdAt })
+    .from(vaults).where(eq(vaults.ownerUsername, user.username)).orderBy(asc(vaults.name));
+}
+
+export async function loadVaultSummaries() {
+  const items = await loadAccountVaults();
+  if (!items.length) return [];
+  const events = await getDb().select({
+    vaultName: syncEvents.vaultName, operation: syncEvents.operation,
+    path: syncEvents.path, oldPath: syncEvents.oldPath, kind: syncEvents.kind, createdAt: syncEvents.createdAt,
+  }).from(syncEvents).where(inArray(syncEvents.vaultName, items.map((vault) => vault.fullName)))
+    .orderBy(syncEvents.vaultName, syncEvents.cursor);
+
+  const byVault = new Map<string, typeof events>();
+  for (const event of events) {
+    const history = byVault.get(event.vaultName);
+    if (history) history.push(event);
+    else byVault.set(event.vaultName, [event]);
+  }
+  return items.map((vault) => {
+    const history = byVault.get(vault.fullName) ?? [];
+    return {
+      ...vault,
+      fileCount: listActiveFiles(history).length,
+      updatedAt: history.at(-1)?.createdAt ?? vault.createdAt,
+    };
+  });
+}

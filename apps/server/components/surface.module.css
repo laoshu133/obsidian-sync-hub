@@ -166,7 +166,6 @@
 
 .vaultList {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -176,8 +175,8 @@
 .vaultLink {
   display: grid;
   align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 11px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
   height: 100%;
   padding: 14px;
   border: 1px solid var(--background-modifier-border);
@@ -189,8 +188,31 @@
   border-color: var(--text-accent);
 }
 
-.vaultLink svg {
+.vaultIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  background: var(--interactive-normal);
   color: var(--text-accent);
+}
+
+.vaultName, .vaultMetadata {
+  display: grid;
+}
+
+.vaultName small, .vaultMetadata {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.vaultMetadata {
+  text-align: end;
+}
+
+.vaultArrow {
+  color: var(--text-faint);
 }
 
 .guide {
@@ -201,7 +223,7 @@
   list-style-type: decimal;
 }
 
-.guide a, .inlineLink {
+.inlineLink {
   color: var(--text-accent);
   text-decoration: underline;
 }
@@ -230,6 +252,24 @@
 }
 
 @media (max-width: 560px) {
+  .vaultLink {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .vaultMetadata {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+    text-align: start;
+  }
+
+  .vaultArrow {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
   .formRow {
     grid-template-columns: minmax(0, 1fr);
   }

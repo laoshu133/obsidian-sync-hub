@@ -14,7 +14,9 @@ export async function listVaultFiles(vaultName: string) {
   return listActiveFiles(events);
 }
 
-export function listActiveFiles(events: Awaited<ReturnType<typeof loadVaultEvents>>) {
+type FileEvent = Pick<Awaited<ReturnType<typeof loadVaultEvents>>[number], "operation" | "oldPath" | "path" | "kind">;
+
+export function listActiveFiles(events: FileEvent[]) {
   const files = new Map<string, { path: string; kind: string }>();
   for (const event of events) {
     if (event.operation === "rename" && event.oldPath) {

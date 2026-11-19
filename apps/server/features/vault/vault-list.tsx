@@ -1,37 +1,36 @@
-import { asc, eq } from "drizzle-orm";
 import { ChevronRight, Folder } from "lucide-react";
-import { getDb } from "@/lib/db";
-import { requirePageUser } from "@/lib/page-user";
-import { vaults } from "@/lib/schema";
+import Link from "next/link";
+import type { loadVaultSummaries } from "@/lib/account-vaults";
 import styles from "@/components/surface.module.css";
 import { CreateVaultForm } from "./create-vault-form";
 
-export async function loadAccountVaults() {
-  const user = await requirePageUser();
-  return getDb().select({ name: vaults.name, fullName: vaults.fullName }).from(vaults)
-    .where(eq(vaults.ownerUsername, user.username)).orderBy(asc(vaults.name));
-}
+const activityDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-export function VaultList({ items, welcome = false }: {
-  items: Awaited<ReturnType<typeof loadAccountVaults>>;
-  welcome?: boolean;
-}) {
+export function VaultList({ items }: { items: Awaited<ReturnType<typeof loadVaultSummaries>> }) {
   return <section className={styles.page}>
     <header className={styles.heading}>
-      <h1>{welcome ? "Welcome to Sync Hub" : "Vaults"}</h1>
-      <p>{items.length ? "Choose a vault to open." : "Create your first vault, then connect an Obsidian device."}</p>
+      <h1>Vaults</h1>
+      <p>{items.length ? "Choose a vault to open." : "Create your first vault to connect Obsidian."}</p>
     </header>
     <div className={styles.stack}>
       {items.length > 0 && <ul className={styles.vaultList}>
-        {items.map((vault) => <li key={vault.fullName}>
-          <a className={styles.vaultLink} href={`/${vault.fullName}`}>
-            <Folder size={20} aria-hidden="true" />
-            <span className={styles.vaultName}>{vault.name}</span>
-            <ChevronRight size={16} aria-hidden="true" />
+        {items.map(({ fullName, name, fileCount, updatedAt }) => <li key={fullName}>
+          <a className={styles.vaultLink} href={`/${fullName}`}>
+            <span className={styles.vaultIcon}><Folder size={19} aria-hidden="true" /></span>
+            <span className={styles.vaultName}>
+              <strong>{name}</strong>
+              <small>{fullName}</small>
+            </span>
+            <span className={styles.vaultMetadata}>
+              <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>
+              <time dateTime={updatedAt.toISOString()}>Updated {activityDate.format(updatedAt)}</time>
+            </span>
+            <ChevronRight className={styles.vaultArrow} size={16} aria-hidden="true" />
           </a>
         </li>)}
       </ul>}
       <section className={styles.panel}><CreateVaultForm /></section>
+      <p className={styles.muted}>Connecting an Obsidian device? See <Link className={styles.inlineLink} href="/keys#connect-obsidian">API keys and connection instructions</Link>.</p>
     </div>
   </section>;
 }
