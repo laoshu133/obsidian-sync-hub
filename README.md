@@ -8,7 +8,7 @@ Self-hosted, local-first synchronization and web editing for Obsidian vaults.
 - Whole-vault synchronization with path-based identity and configurable exclusion rules.
 - Text CRDT merging, content-addressed attachments, durable outbox, and HTTP cursor exchange.
 - On-demand WebSocket acceleration with HTTP fallback.
-- Multi-user server foundation, `username/vaultname` identity, vault-scoped API keys, history snapshots, and retention.
+- Multi-user server foundation, Vault UUIDs, per-key vault access, history snapshots, and retention.
 - Web vault browsing, full-text search, Markdown editing/preview, and attachments.
 
 This is an early development version. Do not use it as the only copy of a production vault yet.
@@ -21,7 +21,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Open `http://localhost:3000` and register with your chosen username and password. On a fresh installation, the first successful registration gives that account the Administrator role. Later accounts have the Guest role until an administrator approves them in **Settings → User management**. Approved users can create a vault and generate a device API key. In Obsidian, enter that key and the vault ID in `username/vaultname` form.
+Open `http://localhost:3000` and register with your chosen username and password. On a fresh installation, the first successful registration gives that account the Administrator role. Later accounts have the Guest role until an administrator approves them in **Settings → User management**. Approved users can create a vault and generate a device API key for one or more vaults. In Obsidian, enter the server URL and API key, choose an authorized vault, and apply the connection. Update a device key’s vault access on the API keys page.
 
 When upgrading from a version that predates account roles, set `LEGACY_ADMIN_USERNAME` to the username of the account that should become the first administrator before starting the upgraded server. The account keeps its password and vaults. Other existing accounts become Users and keep their device keys. You can remove `LEGACY_ADMIN_USERNAME` after the first successful start.
 

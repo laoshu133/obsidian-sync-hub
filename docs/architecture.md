@@ -33,17 +33,19 @@ Desktop startup and periodic reconciliation supplement Obsidian events to catch 
 
 ## Transport
 
-The Obsidian client persists content events in its outbox before HTTP exchange. Web writes commit on the server under the same vault lock used for plugin exchange. The exchange endpoint accepts at most 100 events with stable event IDs and returns newly committed events after a monotonically increasing cursor. PostgreSQL keys those cursor positions by vault. Vaults use `username/vaultname` as their primary identity. A lost response is retried safely. Large binary data has separate HTTP endpoints.
+The Obsidian client persists content events in its outbox before HTTP exchange. Web writes commit on the server under the same vault lock used for plugin exchange. The exchange endpoint accepts at most 100 events with stable event IDs and returns newly committed events after a monotonically increasing cursor. PostgreSQL keys those cursor positions by vault. Vaults have an immutable UUID. Web URLs and older clients can resolve the owner and vault name to that UUID. The exchange also checks the last acknowledged event when the client supplies it. A lost response is retried safely. Large binary data has separate HTTP endpoints.
 
 HTTP works alone. WebSocket notifies active clients of new events and serves pull requests over the same protocol. The plugin continues adaptive HTTP exchange while the WebSocket reconnects. The web workspace refreshes the tree and current note over HTTP when notifications or visible-page polling indicate changes. Mobile background execution is not guaranteed.
 
 ## Authentication
 
-The web application uses username/password and revocable HTTP-only sessions. Plugins use vault-scoped API keys directly. The server stores API key hashes and displays a newly generated key in the current page until dismissal or reload. HTTPS deployments set Secure on the session cookie through the TLS proxy. The plugin exchanges its API key for a short-lived, single-use WebSocket ticket. The current plugin sends the ticket in the WebSocket subprotocol. Both transports check vault ownership and revocation.
+The web application uses username/password and revocable HTTP-only sessions. Plugins authenticate with device API keys. Each key has an editable set of vault UUIDs owned by its account. The plugin uses the key to discover authorized vaults and can verify a name if discovery is unavailable. The server stores API key hashes and displays a newly generated key in the current page until dismissal or reload. HTTPS deployments set Secure on the session cookie through the TLS proxy. The plugin exchanges its API key for a short-lived, single-use WebSocket ticket. The current plugin sends the ticket in the WebSocket subprotocol. Both transports check vault ownership and revocation.
 
 The first successful public registration on an empty database creates an account with the submitted username and the Administrator role. It records initialization in the same database transaction. Later registrations create Guest accounts. Guests can sign in to check approval status. Users and administrators can access their own vaults. Administrator settings expose account details and read-only vault summaries across accounts. Role changes are recorded and serialized so at least one administrator remains. Demoting an account to Guest revokes its device keys and closes its realtime connections.
 
 ## Recovery
+
+Changing credentials for the same vault and history retains its cursor and outbox. Switching history preserves the old state locally. If both sides have files, the plugin offers Keep both, Prefer local, or Prefer server for conflicts and merges only the current remote files, so historical deletions cannot erase unrelated local files. An empty target can be initialized from local files after confirmation.
 
 Every committed content event creates a historical snapshot. Snapshots have a configurable retention period. Restoration is a new normal sync event, not a database rewrite. The web workspace can inspect and restore text snapshots, including versions from before a rename. The trash view lists recent file deletions. Restore appends an upsert to the vault event log. Removing an entry from the view records its dismissal and preserves retained history.
 

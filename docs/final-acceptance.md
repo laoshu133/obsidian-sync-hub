@@ -1,5 +1,13 @@
 # Obsidian Sync Hub acceptance
 
+## 2026-11-19 Vault UUIDs and device key scopes
+
+The host development service at [http://localhost:3002/keys](http://localhost:3002/keys) applied migration 0005 after a backup and a migration rehearsal on a database copy. The existing test vault kept its five events and cursor 5. Its original device key could discover and pull the migrated vault. Compatibility requests using the old qualified name and requests using the UUID and bare name returned the same events in the rehearsal.
+
+Chromium desktop created a key for two vaults. Editing the key changed its scope without changing its value. The deleted grant returned HTTP 401 and closed its WebSocket with code 1008. An unrelated account’s vault returned HTTP 401. Chromium at 390×844 showed no horizontal overflow. The compiled plugin ran against the isolated HTTP server through an Obsidian API test adapter. It listed authorized vaults, stored the selected UUID, applied all three merge strategies, and kept a local-only file that had been deleted in the remote history. All 17 tests, type checking, and the production build passed.
+
+Evidence and the pre-deployment PostgreSQL backup are under `~/.local/state/obsidian-sync-hub/2026-11-19/vault-uuid/`. The new plugin build was copied to the named test vault. The desktop Obsidian automation connection timed out while trying to reload it.
+
 ## 2026-11-19 first administrator keeps their chosen username
 
 Chromium registered `workspace-owner` as the first administrator in an isolated database and signed in again with the same username and password. The second account reached Access pending, verified at 390×844. Two concurrent registrations with different usernames retained both usernames and assigned exactly one Administrator role. All 17 tests, type checking, and the production build passed. The dev instance at [http://localhost:3002/register](http://localhost:3002/register) showed the first-registration form with zero accounts after deployment. Evidence is under `~/.local/state/obsidian-sync-hub/2026-11-19/first-admin-username/`.
