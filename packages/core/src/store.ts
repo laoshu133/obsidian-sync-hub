@@ -61,10 +61,14 @@ export class VaultDocuments {
     if (state) state.version = state.doc.oplogVersion();
   }
 
-  async checkpoint(path: string, storage: SyncStorage): Promise<void> {
+  snapshot(path: string): string | undefined {
     const state = this.documents.get(path);
-    if (!state) return;
-    await storage.set(`document:${path}`, encodeBase64(state.doc.export({ mode: "snapshot" })));
+    return state && encodeBase64(state.doc.export({ mode: "snapshot" }));
+  }
+
+  async checkpoint(path: string, storage: SyncStorage): Promise<void> {
+    const snapshot = this.snapshot(path);
+    if (snapshot) await storage.set(`document:${path}`, snapshot);
   }
 
   import(path: string, update: string): LoroDoc {
