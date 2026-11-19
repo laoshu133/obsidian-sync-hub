@@ -20,10 +20,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sync_hub}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-sync_hub}
-      BOOTSTRAP_USERNAME: ${BOOTSTRAP_USERNAME:-admin}
-      BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-replace-with-a-long-password}
+      SITE_SETUP_TOKEN: ${SITE_SETUP_TOKEN:-}
+      LEGACY_ADMIN_USERNAME: ${LEGACY_ADMIN_USERNAME:-}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
     ports:
       - "${PORT:-3000}:3000"
     restart: unless-stopped

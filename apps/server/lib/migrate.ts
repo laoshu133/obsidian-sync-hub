@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { getDb } from "./db.js";
+import { initializeExistingAccounts } from "./registration.js";
+
+export { initializeExistingAccounts };
 
 export async function migrate(): Promise<void> {
   const pool = (getDb() as unknown as { $client: import("pg").Pool }).$client;

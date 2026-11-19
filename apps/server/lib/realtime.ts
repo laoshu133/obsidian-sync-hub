@@ -20,6 +20,12 @@ export function attachRealtimeSync() {
     }
   };
   (globalThis as unknown as { syncHubNotify?: typeof notify }).syncHubNotify = notify;
+  (globalThis as unknown as { syncHubDisconnectAccount?: (username: string) => void }).syncHubDisconnectAccount = (username) => {
+    for (const [vault, peers] of sockets) {
+      if (!vault.startsWith(`${username}/`)) continue;
+      for (const ws of peers.keys()) ws.close(1008, "Access revoked");
+    }
+  };
 
   return (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(request.url ?? "/", "http://localhost");

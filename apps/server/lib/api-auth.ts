@@ -1,14 +1,16 @@
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getDb } from "./db.js";
-import { apiKeys, vaults } from "./schema.js";
+import { apiKeys, users, vaults } from "./schema.js";
+import { hasWorkspaceAccess } from "./roles.js";
 
 async function findKey(prefix: string, vaultName: string) {
-  const [row] = await getDb().select({ keyHash: apiKeys.keyHash, username: apiKeys.username })
+  const [row] = await getDb().select({ keyHash: apiKeys.keyHash, role: users.role })
     .from(apiKeys).innerJoin(vaults, and(eq(vaults.fullName, apiKeys.vaultName), eq(vaults.ownerUsername, apiKeys.username)))
+    .innerJoin(users, eq(users.username, apiKeys.username))
     .where(and(eq(apiKeys.vaultName, vaultName), eq(apiKeys.prefix, prefix),
       or(gt(apiKeys.expiresAt, new Date()), isNull(apiKeys.expiresAt)))).limit(1);
-  return row;
+  return row && hasWorkspaceAccess(row.role) ? row : undefined;
 }
 
 export async function hasKeyAccess(prefix: string, vaultName: string): Promise<boolean> {

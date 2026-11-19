@@ -1,8 +1,28 @@
-import { bigint, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { accountRoles } from "./roles.js";
+
+export const accountRole = pgEnum("account_role", accountRoles);
 
 export const users = pgTable("users", {
   username: text("username").primaryKey(),
   passwordHash: text("password_hash").notNull(),
+  displayName: text("display_name"),
+  role: accountRole("role").default("guest").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const siteSetup = pgTable("site_setup", {
+  singleton: boolean("singleton").primaryKey().default(true),
+  initialized: boolean("initialized").notNull().default(false),
+}, (table) => [check("site_setup_singleton", sql`${table.singleton}`)]);
+
+export const roleChanges = pgTable("role_changes", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  actor: text("actor").notNull(),
+  username: text("username").notNull(),
+  previousRole: accountRole("previous_role").notNull(),
+  newRole: accountRole("new_role").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

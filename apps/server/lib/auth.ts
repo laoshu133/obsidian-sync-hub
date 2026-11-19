@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { headers } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
 import { getDb } from "./db.js";
+import { hasWorkspaceAccess } from "./roles.js";
 import { sessions, users, type users as Users } from "./schema.js";
 
 export const SESSION_COOKIE = "sync_hub_session";
@@ -34,5 +35,6 @@ export async function currentUser(): Promise<User | null> {
 export async function requireUser(): Promise<User> {
   const user = await currentUser();
   if (!user) throw new Error("UNAUTHORIZED");
+  if (!hasWorkspaceAccess(user.role)) throw new Error("FORBIDDEN");
   return user;
 }

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import next from "next";
 import { attachRealtimeSync } from "./dist/realtime.js";
 import { runRetention } from "./dist/retention.js";
-import { migrate } from "./dist/migrate.js";
+import { initializeExistingAccounts, migrate } from "./dist/migrate.js";
 
 const dev = process.env.NODE_ENV !== "production";
 const port = Number(process.env.PORT || 3000);
@@ -13,6 +13,7 @@ const handle = app.getRequestHandler();
 
 await app.prepare();
 await migrate();
+await initializeExistingAccounts();
 const server = createServer((req, res) => handle(req, res));
 const handleRealtime = attachRealtimeSync();
 server.on("upgrade", (request, socket, head) => {
