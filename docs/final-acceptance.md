@@ -1,6 +1,12 @@
 # Obsidian Sync Hub acceptance
 
-## 2026-11-19 account setup and roles
+## 2026-11-19 first registration
+
+On an empty database, the normal registration form creates the first administrator. Subsequent registrations create Guests. Chromium verified the first account reached User management and the next account reached Access pending. Guest Vault requests returned 403. The registration and approval pages fit within 390×844 without horizontal overflow. Two concurrent submissions to an empty fixture database created one Administrator and one Guest and signed both accounts in. All 17 tests passed, along with type checking, the production build, and Compose configuration validation.
+
+The project development database was backed up and reset. The host app at [http://localhost:3002/register](http://localhost:3002/register) showed the first-registration page with zero users after restart. Evidence and the reset backup are under `~/.local/state/obsidian-sync-hub/2026-11-19/open-registration/`.
+
+## Earlier 2026-11-19 account setup and roles
 
 The development app runs on the host at [http://localhost:3002/login](http://localhost:3002/login) with the shared PostgreSQL service. Migration `0004_account_roles.sql` applied successfully. The existing development account `admin` was selected with `LEGACY_ADMIN_USERNAME`. The old Kiri application and database containers were removed. The former database volume is retained.
 
