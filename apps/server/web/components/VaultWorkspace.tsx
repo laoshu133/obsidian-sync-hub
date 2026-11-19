@@ -114,7 +114,7 @@ function SidebarResizer() {
   );
 }
 
-export default function VaultWorkspace({ vaultName }: { vaultName: string }) {
+export default function VaultWorkspace({ vaultId, vaultName }: { vaultId?: string; vaultName: string }) {
   const activeTab = useStore((s) => s.activeTab);
   const editMode = useStore((s) => s.editMode);
   const setEditMode = useStore((s) => s.setEditMode);
@@ -177,7 +177,7 @@ export default function VaultWorkspace({ vaultName }: { vaultName: string }) {
 
   return (
     <>
-      <VaultTools vaultName={vaultName} />
+      <VaultTools vaultId={vaultId} vaultName={vaultName} />
       <div className={styles.body}>
         {mobile && sidebarOpen && (
           <button type="button" className="sidebar-backdrop" aria-label="Close sidebar" onClick={() => useStore.setState({ sidebarOpen: false })} />

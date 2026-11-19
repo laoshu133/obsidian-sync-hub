@@ -57,7 +57,7 @@ export async function createVaultAction(_previous: string | null, form: FormData
     .onConflictDoNothing().returning({ fullName: vaults.fullName });
   if (!created) return "A vault with this name already exists";
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   redirect(`/${fullName}`);
 }
 

@@ -1,14 +1,15 @@
+import { cache } from "react";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "./db";
 import { requirePageUser } from "./page-user";
 import { syncEvents, vaults } from "./schema";
 import { listActiveFiles } from "./vault";
 
-export async function loadAccountVaults() {
+export const loadAccountVaults = cache(async () => {
   const user = await requirePageUser();
   return getDb().select({ name: vaults.name, fullName: vaults.fullName, createdAt: vaults.createdAt })
     .from(vaults).where(eq(vaults.ownerUsername, user.username)).orderBy(asc(vaults.name));
-}
+});
 
 export async function loadVaultSummaries() {
   const items = await loadAccountVaults();

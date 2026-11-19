@@ -28,5 +28,5 @@ export default function ClientVault({ vaultId, vaultName, initialFiles, initialP
     if (location.pathname !== target) history.replaceState(null, "", target);
   }), [vaultId]);
 
-  return ready ? <VaultWorkspace vaultName={vaultName} /> : null;
+  return ready ? <VaultWorkspace vaultId={vaultId} vaultName={vaultName} /> : null;
 }
