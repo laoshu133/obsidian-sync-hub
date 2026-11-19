@@ -9,5 +9,5 @@ export async function registerAction(_previous: string | null, form: FormData) {
   const result = await registerAccount(form);
   if ("error" in result) return result.error ?? "Could not create account";
   await createSession(result.username);
-  redirect("/pending");
+  redirect(result.role === "admin" ? "/" : "/pending");
 }
