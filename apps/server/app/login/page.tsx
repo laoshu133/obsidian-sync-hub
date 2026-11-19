@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await currentUser()) redirect("/");
-  if (!(await readSiteSetup()).initialized) redirect("/setup");
+  if (!(await readSiteSetup()).initialized) redirect("/register");
   return <AccountScreen title="Obsidian Sync Hub" description="Sign in to your self-hosted workspace.">
     <LoginForm />
   </AccountScreen>;

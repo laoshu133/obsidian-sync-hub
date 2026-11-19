@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import * as argon2 from "argon2";
 import { eq } from "drizzle-orm";
 import { normalizeName } from "@sync-hub/protocol";
@@ -7,8 +6,8 @@ import { siteSetup, users } from "./schema.js";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
-export async function readSiteSetup(db: ReturnType<typeof getDb> | Transaction = getDb()) {
-  const [state] = await db.select().from(siteSetup);
+export async function readSiteSetup() {
+  const [state] = await getDb().select().from(siteSetup);
   if (!state) throw new Error("Site setup migration is missing");
   return state;
 }
@@ -33,19 +32,7 @@ export async function initializeExistingAccounts() {
   });
 }
 
-function matchesSetupToken(value: string): boolean {
-  const token = process.env.SITE_SETUP_TOKEN;
-  if (!token || !value) return false;
-  const digest = (text: string) => createHash("sha256").update(text).digest();
-  return timingSafeEqual(digest(value), digest(token));
-}
-
-export async function registerAccount(form: FormData, mode: "setup" | "register") {
-  const setup = mode === "setup";
-  if (setup && !matchesSetupToken(String(form.get("setupToken") ?? ""))) {
-    return { error: "Invalid setup token" };
-  }
-
+export async function registerAccount(form: FormData) {
   let username: string;
   try {
     username = normalizeName(String(form.get("username") ?? ""), "username");
@@ -58,13 +45,10 @@ export async function registerAccount(form: FormData, mode: "setup" | "register"
   const passwordHash = await argon2.hash(password);
   return getDb().transaction(async (tx) => {
     const { initialized } = await lockSiteSetup(tx);
-    if (setup && initialized) return { error: "Setup is complete. Sign in to continue." };
-    if (!setup && !initialized) return { error: "An administrator must complete setup first." };
-
-    const [created] = await tx.insert(users).values({ username, passwordHash, role: setup ? "admin" : "guest" })
-      .onConflictDoNothing().returning({ username: users.username });
+    const [created] = await tx.insert(users).values({ username, passwordHash, role: initialized ? "guest" : "admin" })
+      .onConflictDoNothing().returning({ username: users.username, role: users.role });
     if (!created) return { error: "This username is already registered" };
-    if (setup) await tx.update(siteSetup).set({ initialized: true });
-    return { username };
+    if (!initialized) await tx.update(siteSetup).set({ initialized: true });
+    return created;
   });
 }

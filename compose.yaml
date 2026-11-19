@@ -20,7 +20,6 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sync_hub}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-sync_hub}
-      SITE_SETUP_TOKEN: ${SITE_SETUP_TOKEN:-}
       LEGACY_ADMIN_USERNAME: ${LEGACY_ADMIN_USERNAME:-}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
     ports:
