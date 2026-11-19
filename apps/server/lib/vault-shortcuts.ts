@@ -8,7 +8,7 @@ import { listActiveFiles } from "./vault";
 import { loadVaultEvents } from "./vault-history";
 
 type ShortcutKind = typeof vaultShortcuts.$inferSelect.kind;
-const scope = (vault: string, kind: ShortcutKind) => and(eq(vaultShortcuts.vaultName, vault), eq(vaultShortcuts.kind, kind));
+const scope = (vault: string, kind: ShortcutKind) => and(eq(vaultShortcuts.vaultId, vault), eq(vaultShortcuts.kind, kind));
 
 export function listShortcuts(vault: string, kind: ShortcutKind) {
   return getDb().select({ id: vaultShortcuts.id, path: vaultShortcuts.path })
@@ -29,7 +29,7 @@ export async function addShortcut(vault: string, kind: ShortcutKind, input: stri
       if (existing) return [];
     }
 
-    const [saved] = await tx.insert(vaultShortcuts).values({ vaultName: vault, kind, path, id })
+    const [saved] = await tx.insert(vaultShortcuts).values({ vaultId: vault, kind, path, id })
       .onConflictDoNothing().returning({ id: vaultShortcuts.id });
     if (!saved) throw new Error("This short code is already in use");
     return [];

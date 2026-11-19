@@ -5,8 +5,8 @@ import { pathFromSegments } from "@/lib/web/document-route";
 
 export default async function DocumentPage({ params }: { params: Promise<{ username: string; vault: string; path: string[] }> }) {
   const { username, vault: name, path } = await params;
-  const { vault, files } = await loadOwnedVault(username, name);
+  const { vault, fullName, files } = await loadOwnedVault(username, name);
   const initialPath = pathFromSegments(path);
   if (!files.some((file) => file.path === initialPath)) notFound();
-  return <VaultEditor vaultId={vault.fullName} vaultName={vault.name} initialFiles={files} initialPath={initialPath} />;
+  return <VaultEditor vaultId={fullName} vaultName={vault.name} initialFiles={files} initialPath={initialPath} />;
 }

@@ -5,8 +5,9 @@ import { Copy, Plus } from "lucide-react";
 import { createApiKeyAction } from "@/lib/actions";
 import surface from "@/components/surface.module.css";
 import styles from "./keys.module.css";
+import { VaultScope, type ScopeVault } from "./vault-scope";
 
-export function CreateKeyForm({ vaults }: { vaults: string[] }) {
+export function CreateKeyForm({ vaults }: { vaults: ScopeVault[] }) {
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
@@ -66,12 +67,7 @@ export function CreateKeyForm({ vaults }: { vaults: string[] }) {
           <label className={surface.field}>Device name
             <input name="name" placeholder="MacBook Pro" required maxLength={80} />
           </label>
-          <label className={surface.field}>Vault
-            <select name="vault" required defaultValue={vaults.length === 1 ? vaults[0] : ""}>
-              <option value="" disabled>Select a vault</option>
-              {vaults.map((vault) => <option key={vault}>{vault}</option>)}
-            </select>
-          </label>
+          <VaultScope vaults={vaults} selected={vaults.length === 1 ? [vaults[0].id] : []} />
           <button className={`${surface.action} ${surface.primary}`} disabled={pending}>
             <Plus size={17} aria-hidden="true" />{pending ? "Generating…" : "Generate key"}
           </button>

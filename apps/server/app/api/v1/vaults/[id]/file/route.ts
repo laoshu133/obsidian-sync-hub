@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import { assertVaultAccess, readVaultFile } from "@/lib/vault";
+import { requireOwnedVaultId, readVaultFile } from "@/lib/vault";
 import { normalizeVaultPath } from "@sync-hub/protocol";
 import { saveWebText, WebEditConflict } from "@/lib/edit";
 
@@ -11,7 +11,7 @@ export async function GET(request: Request, context: Context) {
   try {
     const user = await requireUser();
     const { id } = await context.params;
-    await assertVaultAccess(id, user.username);
+    await requireOwnedVaultId(id, user.username);
     const path = new URL(request.url).searchParams.get("path") ?? "";
     const file = await readVaultFile(id, path);
     const knownVersion = new URL(request.url).searchParams.get("version");
@@ -24,7 +24,7 @@ export async function POST(request: Request, context: Context) {
   try {
     const user = await requireUser();
     const { id } = await context.params;
-    await assertVaultAccess(id, user.username);
+    await requireOwnedVaultId(id, user.username);
     const { path, content, baseVersion } = await request.json();
     if (typeof path !== "string" || typeof content !== "string") throw new Error("Path and content are required");
     if (baseVersion !== undefined && typeof baseVersion !== "string") throw new Error("Invalid base version");

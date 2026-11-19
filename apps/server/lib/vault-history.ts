@@ -7,8 +7,8 @@ import { syncEvents } from "./schema.js";
 type VaultEvent = typeof syncEvents.$inferSelect;
 type EventReader = Pick<ReturnType<typeof getDb>, "select">;
 
-export function loadVaultEvents(db: EventReader, vaultName: string) {
-  return db.select().from(syncEvents).where(eq(syncEvents.vaultName, vaultName)).orderBy(syncEvents.cursor);
+export function loadVaultEvents(db: EventReader, vaultId: string) {
+  return db.select().from(syncEvents).where(eq(syncEvents.vaultId, vaultId)).orderBy(syncEvents.cursor);
 }
 
 export function fileHistory(events: readonly VaultEvent[], path: string): VaultEvent[] {

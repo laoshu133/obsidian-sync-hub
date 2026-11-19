@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { blobs } from "@/lib/schema";
 import { exchange } from "@/lib/sync";
-import { assertVaultAccess } from "@/lib/vault";
+import { requireOwnedVaultId } from "@/lib/vault";
 import { normalizeVaultPath } from "@sync-hub/protocol";
 
 let attachmentSequence = 0;
@@ -13,8 +13,7 @@ let attachmentSequence = 0;
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser();
-    const { id } = await params;
-    await assertVaultAccess(id, user.username);
+    const id = await requireOwnedVaultId((await params).id, user.username);
     const bytes = Buffer.from(await request.arrayBuffer());
     if (bytes.length > 50 * 1024 * 1024) throw new Error("Attachment exceeds 50 MB");
     const name = new URL(request.url).searchParams.get("name") ?? "attachment";

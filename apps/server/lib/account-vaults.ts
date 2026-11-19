@@ -10,9 +10,10 @@ export const loadAccountVaults = cache(async () => {
   return listAccountVaults(user.username);
 });
 
-function listAccountVaults(username: string) {
-  return getDb().select({ name: vaults.name, fullName: vaults.fullName, createdAt: vaults.createdAt })
+async function listAccountVaults(username: string) {
+  const items = await getDb().select({ id: vaults.id, name: vaults.name, createdAt: vaults.createdAt })
     .from(vaults).where(eq(vaults.ownerUsername, username)).orderBy(asc(vaults.name));
+  return items.map((vault) => ({ ...vault, fullName: `${username}/${vault.name}` }));
 }
 
 export async function loadVaultSummaries() {
@@ -26,19 +27,19 @@ export async function loadManagedVaultSummaries(username: string) {
 async function summarizeVaults(items: Awaited<ReturnType<typeof listAccountVaults>>) {
   if (!items.length) return [];
   const events = await getDb().select({
-    vaultName: syncEvents.vaultName, operation: syncEvents.operation,
+    vaultId: syncEvents.vaultId, operation: syncEvents.operation,
     path: syncEvents.path, oldPath: syncEvents.oldPath, kind: syncEvents.kind, createdAt: syncEvents.createdAt,
-  }).from(syncEvents).where(inArray(syncEvents.vaultName, items.map((vault) => vault.fullName)))
-    .orderBy(syncEvents.vaultName, syncEvents.cursor);
+  }).from(syncEvents).where(inArray(syncEvents.vaultId, items.map((vault) => vault.id)))
+    .orderBy(syncEvents.vaultId, syncEvents.cursor);
 
   const byVault = new Map<string, typeof events>();
   for (const event of events) {
-    const history = byVault.get(event.vaultName);
+    const history = byVault.get(event.vaultId);
     if (history) history.push(event);
-    else byVault.set(event.vaultName, [event]);
+    else byVault.set(event.vaultId, [event]);
   }
   return items.map((vault) => {
-    const history = byVault.get(vault.fullName) ?? [];
+    const history = byVault.get(vault.id) ?? [];
     return {
       ...vault,
       fileCount: listActiveFiles(history).length,

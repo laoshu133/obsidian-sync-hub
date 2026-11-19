@@ -10,10 +10,9 @@ export const loadOwnedVault = cache(async (username: string, name: string) => {
   const user = await requirePageUser();
   if (username !== user.username) notFound();
 
-  const id = `${user.username}/${name}`;
   const [vault] = await getDb().select().from(vaults)
-    .where(and(eq(vaults.ownerUsername, user.username), eq(vaults.fullName, id))).limit(1);
+    .where(and(eq(vaults.ownerUsername, user.username), eq(vaults.name, name))).limit(1);
   if (!vault) notFound();
 
-  return { vault, files: await listVaultFiles(id) };
+  return { vault, fullName: `${username}/${vault.name}`, files: await listVaultFiles(vault.id) };
 });

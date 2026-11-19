@@ -7,8 +7,8 @@ export default async function ShortLinkPage({ params }: {
   params: Promise<{ username: string; vault: string; code: string }>;
 }) {
   const { username, vault: name, code } = await params;
-  const { vault, files } = await loadOwnedVault(username, name);
-  const path = await resolveShortLink(vault.fullName, code);
+  const { vault, fullName, files } = await loadOwnedVault(username, name);
+  const path = await resolveShortLink(vault.id, code);
   if (!path || !files.some((file) => file.path === path)) notFound();
-  redirect(documentUrl(vault.fullName, path));
+  redirect(documentUrl(fullName, path));
 }

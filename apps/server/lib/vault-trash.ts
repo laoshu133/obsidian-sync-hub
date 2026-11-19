@@ -30,8 +30,8 @@ function currentDeletions(events: VaultEvent[]) {
 async function loadTrash(db: TrashReader, name: string) {
   const [events, dismissed, [vault]] = await Promise.all([
     loadVaultEvents(db, name),
-    db.select({ id: trashDismissals.eventId }).from(trashDismissals).where(eq(trashDismissals.vaultName, name)),
-    db.select({ days: vaults.retentionDays }).from(vaults).where(eq(vaults.fullName, name)).limit(1),
+    db.select({ id: trashDismissals.eventId }).from(trashDismissals).where(eq(trashDismissals.vaultId, name)),
+    db.select({ days: vaults.retentionDays }).from(vaults).where(eq(vaults.id, name)).limit(1),
   ]);
   const excluded = new Set(dismissed.map(({ id }) => id));
   const cutoff = Date.now() - (vault?.days ?? 30) * 86_400_000;
@@ -50,7 +50,7 @@ export async function editTrash(name: string, operation: "restore" | "purge" | "
   await commitVaultEvents(name, async (tx) => {
     const { events, items } = await loadTrash(tx, name);
     if (operation === "empty") {
-      if (items.length) await tx.insert(trashDismissals).values(items.map(({ eventId }) => ({ vaultName: name, eventId }))).onConflictDoNothing();
+      if (items.length) await tx.insert(trashDismissals).values(items.map(({ eventId }) => ({ vaultId: name, eventId }))).onConflictDoNothing();
       return [];
     }
 
@@ -58,7 +58,7 @@ export async function editTrash(name: string, operation: "restore" | "purge" | "
     if (!entry) throw new Error("NOT_FOUND");
 
     if (operation === "purge") {
-      await tx.insert(trashDismissals).values({ vaultName: name, eventId: entry.eventId }).onConflictDoNothing();
+      await tx.insert(trashDismissals).values({ vaultId: name, eventId: entry.eventId }).onConflictDoNothing();
       return [];
     }
 

@@ -17,13 +17,13 @@ export function createWebEvent(operation: "upsert" | "rename" | "delete", path: 
   return { eventId: randomUUID(), deviceId: "web", sequence: 1, operation, path };
 }
 
-export async function saveWebText(vaultName: string, path: string, content: string, options: {
+export async function saveWebText(vaultId: string, path: string, content: string, options: {
   create?: boolean;
   baseVersion?: string;
 } = {}): Promise<{ saved: boolean; version: string }> {
   const version = contentVersion(content);
-  const accepted = await commitVaultEvents(vaultName, async (tx) => {
-    const history = fileHistory(await loadVaultEvents(tx, vaultName), path);
+  const accepted = await commitVaultEvents(vaultId, async (tx) => {
+    const history = fileHistory(await loadVaultEvents(tx, vaultId), path);
     const existing = latestContent(history);
     if (options.create && existing) throw new Error("File already exists");
     if (existing?.kind === "binary") throw new Error("Cannot edit a binary attachment as text");
@@ -48,14 +48,14 @@ export async function saveWebText(vaultName: string, path: string, content: stri
   return { saved: accepted.length > 0, version };
 }
 
-export async function restoreVaultVersion(vaultName: string, snapshotId: string) {
-  const accepted = await commitVaultEvents(vaultName, async (tx) => {
+export async function restoreVaultVersion(vaultId: string, snapshotId: string) {
+  const accepted = await commitVaultEvents(vaultId, async (tx) => {
     const [snapshot] = await tx.select().from(snapshots).where(
-      and(eq(snapshots.vaultName, vaultName), eq(snapshots.version, snapshotId)),
+      and(eq(snapshots.vaultId, vaultId), eq(snapshots.version, snapshotId)),
     ).limit(1);
     if (!snapshot) throw new Error("NOT_FOUND");
 
-    const events = await loadVaultEvents(tx, vaultName);
+    const events = await loadVaultEvents(tx, vaultId);
     let path = snapshot.path;
     for (const event of events.filter((event) => event.createdAt >= snapshot.createdAt)) {
       if (event.operation === "rename" && event.oldPath === path) path = event.path;

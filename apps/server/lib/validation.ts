@@ -6,6 +6,8 @@ export function parseExchange(value: unknown): ExchangeRequest {
   if (!body.deviceId || !Number.isInteger(body.cursor) || body.cursor < 0 || !Array.isArray(body.events)) {
     throw new Error("Invalid exchange fields");
   }
+  if (body.cursorEventId !== undefined && (typeof body.cursorEventId !== "string" || !body.cursorEventId || body.cursor === 0)) throw new Error("Invalid sync checkpoint");
+  if (body.expectEmpty !== undefined && typeof body.expectEmpty !== "boolean") throw new Error("Invalid empty Vault check");
   if (body.events.length > MAX_BATCH_EVENTS) throw new Error("Too many events");
   for (const event of body.events) {
     if (!event.eventId || !event.deviceId || !Number.isInteger(event.sequence) || event.sequence < 1) throw new Error("Invalid event identity");

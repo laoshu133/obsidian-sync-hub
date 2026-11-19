@@ -5,7 +5,7 @@ import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from ".
 
 type Event = Awaited<ReturnType<typeof loadVaultEvents>>[number];
 const event = (cursor: number, path: string, operation: string, details: Partial<Event> = {}): Event => ({
-  cursor, vaultName: "owner/Vault", eventId: String(cursor), deviceId: "test", sequence: cursor,
+  cursor, vaultId: "owner/Vault", eventId: String(cursor), deviceId: "test", sequence: cursor,
   operation, path, oldPath: null, kind: null, payload: null, size: null, mtime: null, initialize: 0,
   createdAt: new Date(cursor), ...details,
 });

@@ -26,6 +26,8 @@ export interface ExchangeRequest {
   vault: string;
   deviceId: string;
   cursor: number;
+  cursorEventId?: string;
+  expectEmpty?: boolean;
   events: SyncEvent[];
 }
 
@@ -34,6 +36,7 @@ export interface ExchangeResponse {
   accepted: string[];
   duplicate: string[];
   cursor: number;
+  cursorEventId?: string;
   events: StoredSyncEvent[];
   hasMore: boolean;
   pollAfterMs: number;

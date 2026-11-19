@@ -36,6 +36,13 @@
       "when": 1795078035443,
       "tag": "0004_account_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795087515314,
+      "tag": "0005_vault_identity_and_key_scopes",
+      "breakpoints": true
     }
   ]
 }

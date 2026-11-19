@@ -4,14 +4,13 @@ import { apiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { createWebEvent } from "@/lib/edit";
 import { commitVaultEvents } from "@/lib/sync";
-import { assertVaultAccess, listActiveFiles } from "@/lib/vault";
+import { requireOwnedVaultId, listActiveFiles } from "@/lib/vault";
 import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "@/lib/vault-history";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser();
-    const { id } = await params;
-    await assertVaultAccess(id, user.username);
+    const id = await requireOwnedVaultId((await params).id, user.username);
     const { operation, path: rawPath, target: rawTarget } = await request.json();
     const path = normalizeVaultPath(String(rawPath ?? ""));
     const target = normalizeVaultPath(String(rawTarget ?? ""));

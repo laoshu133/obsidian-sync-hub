@@ -64,3 +64,40 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.scope {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scope legend {
+  margin-block-end: 6px;
+  font-weight: 500;
+}
+
+.scope label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.scope input {
+  flex: none;
+  margin-block-start: .32em;
+  accent-color: var(--interactive-accent);
+}
+
+.editScope {
+  margin-top: 12px;
+}
+
+.editScope summary {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+
+.editScope form {
+  margin-top: 12px;
+}

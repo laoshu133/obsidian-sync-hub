@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { accountRoles } from "./roles.js";
 
 export const accountRole = pgEnum("account_role", accountRoles);
@@ -34,28 +34,35 @@ export const sessions = pgTable("sessions", {
 });
 
 export const vaults = pgTable("vaults", {
-  fullName: text("full_name").primaryKey(),
+  id: uuid("id").defaultRandom().primaryKey(),
   ownerUsername: text("owner_username").notNull().references(() => users.username),
   name: text("name").notNull(),
   nextCursor: bigint("next_cursor", { mode: "number" }).default(1).notNull(),
   retentionDays: integer("retention_days").default(30).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [uniqueIndex("vault_owner_name").on(table.ownerUsername, table.name)]);
 
 export const apiKeys = pgTable("api_keys", {
   prefix: text("prefix").primaryKey(),
   username: text("username").notNull().references(() => users.username, { onDelete: "cascade" }),
   name: text("name").notNull(),
   keyHash: text("key_hash").notNull(),
-  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const apiKeyVaults = pgTable("api_key_vaults", {
+  keyPrefix: text("key_prefix").notNull().references(() => apiKeys.prefix, { onDelete: "cascade" }),
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
+}, (table) => [
+  primaryKey({ columns: [table.keyPrefix, table.vaultId] }),
+  index("api_key_vaults_vault").on(table.vaultId),
+]);
+
 export const syncEvents = pgTable("sync_events", {
   cursor: bigint("cursor", { mode: "number" }).notNull(),
-  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
   eventId: text("event_id").notNull(),
   deviceId: text("device_id").notNull(),
   operation: text("operation").notNull(),
@@ -69,20 +76,20 @@ export const syncEvents = pgTable("sync_events", {
   sequence: integer("sequence").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
-  uniqueIndex("sync_event_id").on(table.vaultName, table.eventId),
-  primaryKey({ columns: [table.vaultName, table.cursor] }),
+  uniqueIndex("sync_event_id").on(table.vaultId, table.eventId),
+  primaryKey({ columns: [table.vaultId, table.cursor] }),
 ]);
 
 export const snapshots = pgTable("snapshots", {
-  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
   version: text("version").notNull(),
   path: text("path").notNull(),
   content: text("content"),
   blobHash: text("blob_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
-  primaryKey({ columns: [table.vaultName, table.version] }),
-  index("snapshot_vault_path").on(table.vaultName, table.path),
+  primaryKey({ columns: [table.vaultId, table.version] }),
+  index("snapshot_vault_path").on(table.vaultId, table.path),
 ]);
 
 export const blobs = pgTable("blobs", {
@@ -93,19 +100,19 @@ export const blobs = pgTable("blobs", {
 });
 
 export const trashDismissals = pgTable("vault_trash_dismissals", {
-  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
   eventId: text("event_id").notNull(),
 }, (table) => [
-  primaryKey({ columns: [table.vaultName, table.eventId] }),
+  primaryKey({ columns: [table.vaultId, table.eventId] }),
 ]);
 
 export const vaultShortcuts = pgTable("vault_shortcuts", {
-  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
   kind: text("kind", { enum: ["bookmark", "link"] }).notNull(),
   id: text("id").notNull(),
   path: text("path").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
-  primaryKey({ columns: [table.vaultName, table.kind, table.id] }),
-  index("vault_shortcuts_path").on(table.vaultName, table.path),
+  primaryKey({ columns: [table.vaultId, table.kind, table.id] }),
+  index("vault_shortcuts_path").on(table.vaultId, table.path),
 ]);
