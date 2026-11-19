@@ -1,5 +1,11 @@
 # Obsidian Sync Hub acceptance
 
+## 2026-11-19 Vault deletion
+
+Desktop Chromium verified the owner’s deletion flow and cancellation in an isolated database. At 390×844, the confirmation fit within the viewport. A cross-account deletion was rejected. Deleting the fixture removed its sync events, snapshots, shortcuts, trash dismissals, and device grants. Its WebSocket closed with code 1008 and further device requests returned HTTP 401. The same key still worked for another vault. Recreating the same name assigned a new UUID and started without the prior key grant. All 17 tests, type checking, and the production build passed.
+
+The development instance at [http://localhost:3002/](http://localhost:3002/) was restarted and the existing test vault still accepted authenticated sync reads. The deletion did not run against the development database. The API removes access to the deleted vault’s attachments. Unreferenced binary blocks remain in the shared blob table. Browser and database evidence is under `~/.local/state/obsidian-sync-hub/2026-11-19/vault-deletion/`.
+
 ## 2026-11-19 Vault UUIDs and device key scopes
 
 The host development service at [http://localhost:3002/keys](http://localhost:3002/keys) applied migration 0005 after a backup and a migration rehearsal on a database copy. The existing test vault kept its five events and cursor 5. Its original device key could discover and pull the migrated vault. Compatibility requests using the old qualified name and requests using the UUID and bare name returned the same events in the rehearsal.
