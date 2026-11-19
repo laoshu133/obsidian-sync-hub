@@ -28,17 +28,6 @@
   font-weight: 600;
 }
 
-.tools {
-  display: flex;
-  flex: none;
-  gap: 2px;
-}
-
-.tools button[aria-pressed="true"] {
-  background: var(--interactive-normal);
-  color: var(--text-accent);
-}
-
 .status {
   display: flex;
   flex: none;
@@ -65,8 +54,4 @@
     padding-inline: 8px;
   }
 
-  .tools button {
-    width: 40px;
-    height: 40px;
-  }
 }

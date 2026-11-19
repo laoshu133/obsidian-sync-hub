@@ -1,11 +1,12 @@
 "use client";
 
-import { LayoutGrid, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { logoutAction } from "@/lib/actions";
 import { BrandLogo } from "./brand-logo";
 import styles from "./main-layout.module.css";
 
-const settingsPaths = new Set(["/settings", "/keys", "/docs"]);
+const settingsPaths = new Set(["/settings", "/keys"]);
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -15,19 +16,21 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
     <div className={styles.layout}>
       <nav className={styles.navigation} aria-label="Workspace">
         <div className={styles.top}>
-          <a className={styles.control} href="/" title="Welcome" aria-label="Obsidian Sync Hub welcome">
+          <a className={styles.control} href="/" title="Vaults" aria-label="Obsidian Sync Hub home" aria-current={path === "/" ? "page" : undefined}>
             <BrandLogo />
           </a>
-          <a className={styles.control} href="/vaults" title="Vaults" aria-label="Vaults"
-            aria-current={path === "/vaults" || path === "/" ? "page" : undefined}>
-            <LayoutGrid size={19} />
-          </a>
+          <div id="vault-ribbon" className={styles.commands} />
         </div>
         <div className={styles.bottom}>
           <a className={styles.control} href="/settings" title="Settings" aria-label="Settings"
             aria-current={inSettings ? "true" : undefined}>
             <Settings size={20} />
           </a>
+          <form action={logoutAction}>
+            <button type="submit" className={styles.control} title="Sign out" aria-label="Sign out">
+              <LogOut size={19} />
+            </button>
+          </form>
         </div>
       </nav>
       <main className={styles.content} id="main-content">{children}</main>

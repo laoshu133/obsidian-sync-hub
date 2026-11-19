@@ -11,6 +11,7 @@ import FileExplorer from './FileExplorer';
 import SearchPanel from './SearchPanel';
 import TagsPanel from './TagsPanel';
 import TrashPanel from './TrashPanel';
+import ShortcutsPanel from './ShortcutsPanel';
 import Tabs from './Tabs';
 import Editor, { cancelPendingSave, noteVersions, saveNote } from './Editor';
 import { QuickOpenDialog, ConflictDialog } from './FileDialogs';
@@ -189,6 +190,8 @@ export default function VaultWorkspace({ vaultName }: { vaultName: string }) {
               <TagsPanel />
             ) : sidebarView === 'trash' ? (
               <TrashPanel />
+            ) : sidebarView === 'bookmarks' || sidebarView === 'shortlinks' ? (
+              <ShortcutsPanel key={sidebarView} kind={sidebarView === 'bookmarks' ? 'bookmark' : 'link'} />
             ) : (
               <FileExplorer />
             )}

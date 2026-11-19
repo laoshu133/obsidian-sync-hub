@@ -9,10 +9,9 @@ export interface TreeItem {
 
 // Elemento de la papelera (/files/trash)
 export interface TrashItem {
-  id: string; // nombre dentro de .trash
+  id: string; // deletion event ID
   path: string; // ruta original en el vault
   name: string;
-  isFolder: boolean;
   deletedAt: number;
 }
 

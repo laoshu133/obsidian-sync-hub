@@ -3,8 +3,8 @@ import { useStore } from '../store';
 import { filesApi, trashApi } from '../api';
 import type { TrashItem } from '../types';
 import { ConfirmDialog } from './FileDialogs';
-import { getLang, Trans, useT } from '../i18n';
-import { IconClose, IconFile, IconFolderOpen, IconRestore, IconSearch, IconSync, IconTrash } from './Icons';
+import { getLang, useT } from '../i18n';
+import { IconClose, IconFile, IconRestore, IconSearch, IconSync, IconTrash } from './Icons';
 
 const formatDate = (ms: number) => new Date(ms).toLocaleString(getLang(), { dateStyle: 'short', timeStyle: 'short' });
 
@@ -95,7 +95,7 @@ export default function TrashPanel() {
                 title={`${item.path}\n${t('trash.deletedAt', { date: formatDate(item.deletedAt) })}`}
               >
                 <span className="tree-chevron">
-                  {item.isFolder ? <IconFolderOpen size={14} /> : <IconFile size={14} />}
+                  <IconFile size={14} />
                 </span>
                 <span className="tree-label">
                   {item.name.replace(/\.md$/i, '')}
@@ -107,7 +107,7 @@ export default function TrashPanel() {
                   </button>
                   <button
                     className="icon-btn"
-                    title={t('trash.purge')}
+                    title="Remove from trash" aria-label={`Remove ${item.name} from trash`}
                     disabled={busy}
                     onClick={() => setConfirm({ type: 'purge', item })}
                   >
@@ -121,18 +121,11 @@ export default function TrashPanel() {
       </div>
       {confirm && (
         <ConfirmDialog
-          title={confirm.type === 'empty' ? t('trash.empty') : t('trash.purge')}
-          message={
-            confirm.type === 'empty' ? (
-              t('trash.confirmEmpty', { n: items?.length ?? 0 })
-            ) : (
-              <Trans
-                k={confirm.item.isFolder ? 'trash.confirmPurgeFolder' : 'trash.confirmPurge'}
-                values={{ name: <strong>{confirm.item.name}</strong> }}
-              />
-            )
-          }
-          confirmLabel={t('common.delete')}
+          title={confirm.type === 'empty' ? t('trash.empty') : 'Remove from trash'}
+          message={confirm.type === 'empty'
+            ? 'Remove all entries from this trash view? Retained version history follows the vault retention policy.'
+            : <>Remove <strong>{confirm.item.name}</strong> from this trash view? Retained version history follows the vault retention policy.</>}
+          confirmLabel="Remove"
           onConfirm={async () => {
             if (confirm.type === 'empty') await trashApi.empty();
             else await trashApi.purge(confirm.item.id);

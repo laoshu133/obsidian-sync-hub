@@ -2843,7 +2843,7 @@ button.note-info-item {
 
   /* Barra lateral como panel deslizante sobre la nota */
   .sidebar-left {
-    position: fixed;
+    position: absolute;
     top: 0;
     bottom: 0;
     left: 0;
@@ -2856,7 +2856,7 @@ button.note-info-item {
   }
 
   button.sidebar-backdrop {
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 899;
     border-radius: 0;

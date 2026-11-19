@@ -189,11 +189,21 @@ const upload = (params: URLSearchParams, file: Blob) =>
   });
 
 export const trashApi = {
-  list: (): Promise<TrashItem[]> => request('/files/trash'),
-  // Devuelve la ruta donde ha quedado (otro nombre si la original ya estaba ocupada)
-  restore: (id: string): Promise<{ path: string }> => post('/files/trash/restore', { id }),
-  purge: (id: string) => post('/files/trash/delete', { id }),
-  empty: () => post('/files/trash/empty'),
+  list: (): Promise<TrashItem[]> => request(syncUrl('/trash')),
+  restore: (eventId: string) => post(syncUrl('/trash'), { operation: 'restore', eventId }),
+  purge: (eventId: string) => post(syncUrl('/trash'), { operation: 'purge', eventId }),
+  empty: () => post(syncUrl('/trash'), { operation: 'empty' }),
+};
+
+export type ShortcutKind = 'bookmark' | 'link';
+export type VaultShortcut = { id: string; path: string };
+
+export const shortcutsApi = {
+  list: (kind: ShortcutKind): Promise<VaultShortcut[]> => request(syncUrl(`/shortcuts?kind=${kind}`)),
+  create: (kind: ShortcutKind, path: string, code?: string) =>
+    post(syncUrl(`/shortcuts?kind=${kind}`), { path, code }),
+  remove: (kind: ShortcutKind, key: string) =>
+    request(syncUrl(`/shortcuts?${new URLSearchParams({ kind, key })}`), { method: 'DELETE' }),
 };
 
 // Ajustes de los plugins de notas diarias y plantillas de Obsidian ('' = valor por defecto)
@@ -230,7 +240,10 @@ export const settingsApi = {
     request('/settings/prefs', { method: 'POST', json: changes, keepalive: true }),
   getVaultStats: (): Promise<VaultStats> => request('/settings/vault-stats'),
   getUpdate: (): Promise<UpdateStatus> => request('/settings/update'),
-  getNotes: (): Promise<NotesConfig> => request('/settings/notes'),
+  getNotes: (): Promise<NotesConfig> => Promise.resolve({
+    dailyNotes: { folder: '', format: 'YYYY-MM-DD', template: '' },
+    templates: { folder: 'Templates', dateFormat: 'YYYY-MM-DD', timeFormat: 'HH:mm' },
+  }),
   setNotes: (changes: NotesConfigUpdate): Promise<NotesConfig> => post('/settings/notes', changes),
   getLimits: (): Promise<ServerLimits> => request('/settings/limits'),
   getVault: (): Promise<{ vaultPath: string }> => request('/settings/vault'),
@@ -390,7 +403,7 @@ export const searchApi = {
     opts: { signal?: AbortSignal; retries?: number; onWait?: (ms: number) => void } = {},
   ): Promise<VaultTag[]> => {
     const { signal, retries = 1, onWait } = opts;
-    return withRetry(() => request('/search/tags', { signal }), signal, retries, onWait);
+    return withRetry(() => request(syncUrl('/tags'), { signal }), signal, retries, onWait);
   },
   noteInfo: async (
     path: string,
