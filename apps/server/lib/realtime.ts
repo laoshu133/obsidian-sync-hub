@@ -48,11 +48,13 @@ export function attachRealtimeSync() {
     syncHubNotify?: typeof notify;
     syncHubDisconnectAccount?: (username: string) => void;
     syncHubDisconnectKey?: (prefix: string, vaultIds?: string[]) => void;
+    syncHubDisconnectVault?: (vaultId: string) => void;
   };
   realtime.syncHubNotify = notify;
   realtime.syncHubDisconnectAccount = (username) => closeMatching((peer) => peer.username === username);
   realtime.syncHubDisconnectKey = (prefix, vaultIds) =>
     closeMatching((peer, vaultId) => peer.prefix === prefix && (!vaultIds || vaultIds.includes(vaultId)));
+  realtime.syncHubDisconnectVault = (deletedId) => closeMatching((_peer, vaultId) => vaultId === deletedId);
 
   return (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(request.url ?? "/", "http://localhost");

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { loadVaultSummaries } from "@/lib/account-vaults";
 import styles from "@/components/surface.module.css";
 import { CreateVaultForm } from "./create-vault-form";
+import { DeleteVaultButton } from "./delete-vault-button";
 
 const activityDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
@@ -14,7 +15,7 @@ export function VaultList({ items }: { items: Awaited<ReturnType<typeof loadVaul
     </header>
     <div className={styles.stack}>
       {items.length > 0 && <ul className={styles.vaultList}>
-        {items.map(({ fullName, name, fileCount, updatedAt }) => <li key={fullName}>
+        {items.map(({ id, fullName, name, fileCount, updatedAt }) => <li key={id} className={styles.vaultRow}>
           <a className={styles.vaultLink} href={`/${fullName}`}>
             <span className={styles.vaultIcon}><Folder size={19} aria-hidden="true" /></span>
             <span className={styles.vaultName}>
@@ -27,6 +28,7 @@ export function VaultList({ items }: { items: Awaited<ReturnType<typeof loadVaul
             </span>
             <ChevronRight className={styles.vaultArrow} size={16} aria-hidden="true" />
           </a>
+          <DeleteVaultButton id={id} name={name} />
         </li>)}
       </ul>}
       <section className={styles.panel}><CreateVaultForm /></section>

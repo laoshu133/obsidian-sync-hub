@@ -10,6 +10,7 @@ import { getDb } from "./db";
 import { disconnectKey, issueVaultKey, updateVaultKey } from "./device-keys";
 import { hasWorkspaceAccess } from "./roles";
 import { apiKeys, users, vaults } from "./schema";
+import { isVaultId } from "./vault-selector";
 
 export async function loginAction(_previous: string | null, form: FormData): Promise<string | null> {
   const username = String(form.get("username") ?? "").trim().toLowerCase();
@@ -43,6 +44,21 @@ export async function createVaultAction(_previous: string | null, form: FormData
 
   revalidatePath("/", "layout");
   redirect(`/${fullName}`);
+}
+
+export async function deleteVaultAction(_previous: string | null, form: FormData): Promise<string | null> {
+  const user = await requireUser();
+  const id = String(form.get("id") ?? "");
+  if (!isVaultId(id)) return "Vault is unavailable.";
+  const [deleted] = await getDb().delete(vaults)
+    .where(and(eq(vaults.id, id), eq(vaults.ownerUsername, user.username)))
+    .returning({ id: vaults.id });
+  if (!deleted) return "Vault is unavailable.";
+
+  const realtime = globalThis as typeof globalThis & { syncHubDisconnectVault?: (vaultId: string) => void };
+  realtime.syncHubDisconnectVault?.(deleted.id);
+  revalidatePath("/", "layout");
+  return null;
 }
 
 export async function createApiKeyAction(form: FormData): Promise<{ key: string } | { error: string }> {

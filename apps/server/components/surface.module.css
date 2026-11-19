@@ -172,20 +172,40 @@
   list-style: none;
 }
 
-.vaultLink {
+.vaultRow {
   display: grid;
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 12px;
-  height: 100%;
-  padding: 14px;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: stretch;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-secondary);
 }
 
+.vaultDelete {
+  display: grid;
+  place-items: center;
+  border-inline-start: 1px solid var(--background-modifier-border);
+  border-radius: 0 7px 7px 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.vaultDelete:hover, .vaultDelete:focus-visible {
+  background: var(--interactive-hover);
+  color: var(--color-red);
+}
+
+.vaultLink {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 7px 0 0 7px;
+}
+
 .vaultLink:hover {
-  border-color: var(--text-accent);
+  background: var(--interactive-hover);
 }
 
 .vaultIcon {
