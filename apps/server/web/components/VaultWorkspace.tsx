@@ -183,7 +183,7 @@ export default function VaultWorkspace({ vaultName }: { vaultName: string }) {
           <button type="button" className="sidebar-backdrop" aria-label="Close sidebar" onClick={() => useStore.setState({ sidebarOpen: false })} />
         )}
         {sidebarOpen && (
-          <aside id="sidebar-left" className="sidebar-left" style={mobile ? undefined : { width: sidebarWidth }}>
+          <aside id="sidebar-left" aria-labelledby="vault-sidebar-title" className="sidebar-left" style={mobile ? undefined : { width: sidebarWidth }}>
             {sidebarView === 'search' ? (
               <SearchPanel />
             ) : sidebarView === 'tags' ? (

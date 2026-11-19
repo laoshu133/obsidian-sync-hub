@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import SidebarHeader from './SidebarHeader';
 import { useStore, hiddenMatchers, isHiddenPath } from '../store';
 import { searchApi, type VaultTag } from '../api';
 import { useT } from '../i18n';
@@ -188,7 +189,7 @@ export default function TagsPanel() {
 
   return (
     <>
-      <div className="sidebar-toolbar">
+      <SidebarHeader title={t('sidebar.tags')}>
         <button
           className="icon-btn"
           title={sort === 'name' ? t('tags.sortByCount') : t('tags.sortByName')}
@@ -199,7 +200,7 @@ export default function TagsPanel() {
         <button className="icon-btn" title={t('common.refresh')} onClick={load}>
           <IconSync size={16} />
         </button>
-      </div>
+      </SidebarHeader>
       <div className="search-input-wrapper">
         <span className="search-input-icon">
           <IconSearch size={14} />

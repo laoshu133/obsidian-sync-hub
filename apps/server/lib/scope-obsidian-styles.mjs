@@ -10,7 +10,8 @@ export function scopeObsidianStyles(css) {
     rule.selectors = rule.selectors.map((selector) => {
       const clean = selector.trim();
       if (clean === ":root" || clean.startsWith(":root[")) return clean.replace(":root", `:root:has(${WORKSPACE})`);
-      if (clean === "*") return `${WORKSPACE}, ${WORKSPACE} *`;
+      // Keep the reset scoped without overriding component-level spacing.
+      if (clean === "*") return `:where(${WORKSPACE}, ${WORKSPACE} *)`;
       const scoped = clean.replace(/\b(html|body|#root)\b/g, WORKSPACE);
       return scoped.startsWith(WORKSPACE) ? scoped : `${WORKSPACE} ${scoped}`;
     });

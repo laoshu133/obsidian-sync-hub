@@ -12,7 +12,6 @@ import { t, useT } from '../i18n';
 import { notify } from '../toast';
 import { isNote, noteTitle } from '../paths';
 import {
-  IconSidebar,
   IconFolderOpen,
   IconSearch,
   IconTag,
@@ -74,7 +73,6 @@ function useTemplatePicker() {
 export default function VaultTools({ vaultName }: { vaultName: string }) {
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const sidebarView = useStore((s) => s.sidebarView);
-  const toggleSidebar = useStore((s) => s.toggleSidebar);
   const showSidebarView = useStore((s) => s.showSidebarView);
   const templates = useTemplatePicker();
   const t = useT();
@@ -92,10 +90,6 @@ export default function VaultTools({ vaultName }: { vaultName: string }) {
     <header className={styles.toolbar}>
       <h1 title={vaultName}>{vaultName}</h1>
       {container && createPortal(<>
-        <button type="button" className={ribbon.control} title={t('sidebar.toggle')} aria-label={t('sidebar.toggle')}
-          aria-pressed={sidebarOpen} onClick={toggleSidebar}>
-          <IconSidebar />
-        </button>
         {views.map(({ id, label, Icon }) => <button key={id} type="button" className={ribbon.control} title={label} aria-label={label}
           aria-pressed={sidebarOpen && sidebarView === id} onClick={() => showSidebarView(id)}>
           <Icon size={19} />

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import SidebarHeader from './SidebarHeader';
 import { useStore, hiddenMatchers, isHiddenPath, parseHiddenExtensions, hasHiddenExtension } from '../store';
 import { filesApi } from '../api';
 import type { TreeItem } from '../types';
@@ -553,7 +554,7 @@ export default function FileExplorer() {
 
   return (
     <>
-      <div className="sidebar-toolbar">
+      <SidebarHeader title={t('sidebar.files')}>
         <button
           className="icon-btn"
           title={t('file.createNote')}
@@ -571,7 +572,7 @@ export default function FileExplorer() {
         <button className="icon-btn" title={t('file.collapseAll')} onClick={collapseAll}>
           <IconCollapseAll size={16} />
         </button>
-      </div>
+      </SidebarHeader>
       <div
         ref={explorerRef}
         className={`file-explorer ${dropTarget === '' ? 'drop-target' : ''}`}

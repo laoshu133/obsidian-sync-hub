@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type KeyboardEvent } from 'react';
+import SidebarHeader from './SidebarHeader';
 import { useStore, hiddenMatchers, isHiddenPath } from '../store';
 import { searchApi } from '../api';
 import type { SearchResult, SearchMatch } from '../types';
@@ -121,6 +122,7 @@ export default function SearchPanel() {
 
   return (
     <>
+      <SidebarHeader title={t('sidebar.search')} />
       <div className="search-input-wrapper">
         <span className="search-input-icon">
           <IconSearch size={14} />

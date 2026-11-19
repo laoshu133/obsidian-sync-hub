@@ -1,32 +1,63 @@
 .panel {
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: 16px;
+  min-height: 0;
+  padding: 0 16px 16px;
   overflow: auto;
-}
-
-.panel h2 {
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .form, .form label, .list {
   display: grid;
-  gap: 8px;
   min-width: 0;
 }
 
-.form select {
-  width: 100%;
-  min-height: 38px;
-  padding: 6px 9px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 5px;
-  background: var(--background-secondary-alt);
+.form {
+  gap: 12px;
 }
 
-.action {
+.form label {
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.form :is(select, input) {
+  width: 100%;
+  min-width: 0;
   min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.form select {
+  text-overflow: ellipsis;
+}
+
+.form :is(select, input):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.panel .action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-weight: 500;
+}
+
+.panel .action:hover:not(:disabled) {
+  background: var(--interactive-hover);
 }
 
 .action:disabled {
@@ -39,7 +70,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px;
-  padding: 7px 0;
+  padding-block: 8px;
   border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -52,11 +83,28 @@
   overflow-wrap: anywhere;
 }
 
-.muted {
-  color: var(--text-muted);
+.muted, .empty {
+  color: var(--text-faint);
+  font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.empty {
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .error {
   color: var(--color-red);
+}
+
+@media (pointer: coarse) {
+  .form :is(select, input) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .panel .action {
+    min-height: 44px;
+  }
 }

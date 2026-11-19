@@ -2,8 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
 import { useT } from '../i18n';
-import { IconClose, IconPlus, IconSidebar } from './Icons';
-import { useIsMobile } from '../mobile';
+import { IconClose, IconPlus } from './Icons';
 import { flushPendingSave } from './Editor';
 import { createUntitledNote } from './fileActions';
 
@@ -53,9 +52,6 @@ export default function Tabs() {
   const activeTab = useStore((s) => s.activeTab);
   const setActiveTab = useStore((s) => s.setActiveTab);
   const removeTab = useStore((s) => s.removeTab);
-  const showRibbon = useStore((s) => s.showRibbon);
-  const toggleSidebar = useStore((s) => s.toggleSidebar);
-  const mobile = useIsMobile();
   const t = useT();
   const [pathToClose, setPathToClose] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -105,16 +101,6 @@ export default function Tabs() {
 
   return (
     <div className="tabs">
-      {/* Sin la cinta, este es el único botón para volver a abrir la barra lateral */}
-      {!showRibbon && !mobile && (
-        <button
-          className="icon-btn tabs-sidebar-toggle"
-          title={`${t('sidebar.toggle')} (Ctrl+B)`}
-          onClick={toggleSidebar}
-        >
-          <IconSidebar size={16} />
-        </button>
-      )}
       <div className="tabs-list" role="tablist" ref={listRef}>
         {tabs.map((tab, index) => (
           <div

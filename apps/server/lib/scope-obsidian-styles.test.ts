@@ -6,7 +6,7 @@ describe("Obsidita style isolation", () => {
   it("keeps global selectors inside the workspace", () => {
     const source = readFileSync(new URL("../web/styles/obsidian.css", import.meta.url), "utf8");
     const result = scopeObsidianStyles(source);
-    expect(result).toContain(".sync-hub-workspace {");
+    expect(result).toContain(":where(.sync-hub-workspace, .sync-hub-workspace *) {");
     expect(result).not.toMatch(/:root/);
     expect(result).not.toMatch(/\nbody \{/);
     expect(result).not.toMatch(/\n\* \{/);

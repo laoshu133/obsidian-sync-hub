@@ -13,7 +13,7 @@
   align-items: center;
   gap: 8px;
   min-height: 48px;
-  padding: 4px 12px;
+  padding: 4px 16px;
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
 }
@@ -25,6 +25,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
+  line-height: 20px;
   font-weight: 600;
 }
 
@@ -49,9 +50,34 @@
   white-space: nowrap;
 }
 
-@media (max-width: 768px) {
-  .toolbar {
-    padding-inline: 8px;
-  }
+.sidebarHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 12px 4px 16px;
+}
 
+.sidebarHeader h2 {
+  min-width: 0;
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.sidebarActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (pointer: coarse) {
+  .sidebarHeader .sidebarActions button {
+    width: 40px;
+    height: 40px;
+  }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SidebarHeader from './SidebarHeader';
 import { useStore } from '../store';
 import { filesApi, trashApi } from '../api';
 import type { TrashItem } from '../types';
@@ -49,7 +50,7 @@ export default function TrashPanel() {
 
   return (
     <>
-      <div className="sidebar-toolbar">
+      <SidebarHeader title={t('sidebar.trash')}>
         <button className="icon-btn" title={t('common.refresh')} aria-label={t('common.refresh')} onClick={load}>
           <IconSync size={16} />
         </button>
@@ -62,7 +63,7 @@ export default function TrashPanel() {
         >
           <IconTrash size={16} />
         </button>
-      </div>
+      </SidebarHeader>
       <div className="search-input-wrapper">
         <span className="search-input-icon">
           <IconSearch size={14} />

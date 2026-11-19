@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bookmark, Copy, Trash2 } from 'lucide-react';
+import SidebarHeader from './SidebarHeader';
 import { currentSyncHubVault, shortcutsApi, type ShortcutKind, type VaultShortcut } from '../api';
 import { useStore } from '../store';
 import { fileName } from '../paths';
@@ -81,50 +82,52 @@ export default function ShortcutsPanel({ kind }: { kind: ShortcutKind }) {
     }
   };
 
-  return <section className={styles.panel} aria-label={bookmarks ? 'Bookmarks' : 'Short links'}>
-    <h2>{bookmarks ? 'Bookmarks' : 'Short links'}</h2>
-    {bookmarks ? (
-      <button type="button" className={styles.action} disabled={!activeTab || busy}
-        onClick={() => { if (activeTab) void update(() => shortcutsApi.create('bookmark', activeTab)); }}>
-        <Bookmark size={15} /> Bookmark open file
-      </button>
-    ) : (
-      <form className={styles.form} onSubmit={addLink}>
-        <label>Vault file
-          <select value={path} onChange={(event) => setPath(event.target.value)} required>
-            <option value="">Select a file</option>
-            {tree.filter(({ type }) => type !== 'folder').map((file) => <option key={file.path}>{file.path}</option>)}
-          </select>
-        </label>
-        <label>Short code <span className={styles.muted}>(optional)</span>
-          <input value={code} onChange={(event) => setCode(event.target.value)} maxLength={63} placeholder="meeting-notes" />
-        </label>
-        <button type="submit" className={styles.action} disabled={busy}>Create short link</button>
-      </form>
-    )}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {items?.length === 0 && <p className={styles.muted}>{bookmarks ? 'No bookmarks yet.' : 'No short links yet.'}</p>}
-    <ul className={styles.list}>
-      {items?.map((item) => {
-        const missing = !tree.some((file) => file.path === item.path);
-        return <li className={styles.row} key={item.id}>
-          <div>
-            {bookmarks ? (
-              <button type="button" className={styles.item} disabled={missing}
-                onClick={() => openFile(item.path, fileName(item.path))}>{fileName(item.path)}</button>
-            ) : <a className={styles.item} href={linkUrl(item.id)}>/{item.id}</a>}
-            <p className={styles.muted}>{missing ? 'Missing file · ' : ''}{item.path}</p>
-          </div>
-          {!bookmarks && <button className="icon-btn" type="button" aria-label={`Copy link ${item.id}`} title="Copy link"
-            onClick={(event) => {
-              const anchor = event.currentTarget.parentElement?.querySelector('a');
-              if (anchor) void copyLink(anchor);
-            }}><Copy size={15} /></button>}
-          <button className="icon-btn" type="button" aria-label={`Remove ${bookmarks ? fileName(item.path) : item.id}`} title="Remove"
-            disabled={busy} onClick={() => void update(() => shortcutsApi.remove(kind, item.id))}><Trash2 size={15} /></button>
-        </li>;
-      })}
-    </ul>
-  </section>;
+  return <>
+    <SidebarHeader title={bookmarks ? 'Bookmarks' : 'Short links'} />
+    <div className={styles.panel}>
+      {bookmarks ? (
+        <button type="button" className={styles.action} disabled={!activeTab || busy}
+          onClick={() => { if (activeTab) void update(() => shortcutsApi.create('bookmark', activeTab)); }}>
+          <Bookmark size={15} /> Bookmark open file
+        </button>
+      ) : (
+        <form className={styles.form} onSubmit={addLink}>
+          <label>Vault file
+            <select value={path} onChange={(event) => setPath(event.target.value)} required>
+              <option value="">Select a file</option>
+              {tree.filter(({ type }) => type !== 'folder').map((file) => <option key={file.path}>{file.path}</option>)}
+            </select>
+          </label>
+          <label><span>Short code <span className={styles.muted}>(optional)</span></span>
+            <input value={code} onChange={(event) => setCode(event.target.value)} maxLength={63} placeholder="meeting-notes" />
+          </label>
+          <button type="submit" className={styles.action} disabled={busy}>Create short link</button>
+        </form>
+      )}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {items?.length === 0 && <p className={styles.empty}>{bookmarks ? 'No bookmarks yet' : 'No short links yet'}</p>}
+      {!!items?.length && <ul className={styles.list}>
+        {items?.map((item) => {
+          const missing = !tree.some((file) => file.path === item.path);
+          return <li className={styles.row} key={item.id}>
+            <div>
+              {bookmarks ? (
+                <button type="button" className={styles.item} disabled={missing}
+                  onClick={() => openFile(item.path, fileName(item.path))}>{fileName(item.path)}</button>
+              ) : <a className={styles.item} href={linkUrl(item.id)}>/{item.id}</a>}
+              <p className={styles.muted}>{missing ? 'Missing file · ' : ''}{item.path}</p>
+            </div>
+            {!bookmarks && <button className="icon-btn" type="button" aria-label={`Copy link ${item.id}`} title="Copy link"
+              onClick={(event) => {
+                const anchor = event.currentTarget.parentElement?.querySelector('a');
+                if (anchor) void copyLink(anchor);
+              }}><Copy size={15} /></button>}
+            <button className="icon-btn" type="button" aria-label={`Remove ${bookmarks ? fileName(item.path) : item.id}`} title="Remove"
+              disabled={busy} onClick={() => void update(() => shortcutsApi.remove(kind, item.id))}><Trash2 size={15} /></button>
+          </li>;
+        })}
+      </ul>}
+    </div>
+  </>;
 }
