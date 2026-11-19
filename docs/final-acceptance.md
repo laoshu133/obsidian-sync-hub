@@ -1,6 +1,10 @@
 # Obsidian Sync Hub acceptance
 
-## 2026-11-19 registration update
+## 2026-11-19 first administrator keeps their chosen username
+
+Chromium registered `workspace-owner` as the first administrator in an isolated database and signed in again with the same username and password. The second account reached Access pending, verified at 390×844. Two concurrent registrations with different usernames retained both usernames and assigned exactly one Administrator role. All 17 tests, type checking, and the production build passed. The dev instance at [http://localhost:3002/register](http://localhost:3002/register) showed the first-registration form with zero accounts after deployment. Evidence is under `~/.local/state/obsidian-sync-hub/2026-11-19/first-admin-username/`.
+
+## Earlier 2026-11-19 registration update
 
 The login and registration pages use the same flow on empty and populated databases. Removing registration-order privileges was verified with a new account on an empty isolated database. The browser reached Access pending, the Vault API returned 403, and the account remained a Guest after the startup check ran again. Chromium verified desktop registration and the 390×844 pending screen.
 

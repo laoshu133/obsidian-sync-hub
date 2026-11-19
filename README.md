@@ -21,7 +21,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Open `http://localhost:3000` and register with your username and password. New accounts have the Guest role until an administrator approves them in **Settings → User management**. Approved users can create a vault and generate a device API key. In Obsidian, enter that key and the vault ID in `username/vaultname` form.
+Open `http://localhost:3000` and register with your chosen username and password. On a fresh installation, the first successful registration gives that account the Administrator role. Later accounts have the Guest role until an administrator approves them in **Settings → User management**. Approved users can create a vault and generate a device API key. In Obsidian, enter that key and the vault ID in `username/vaultname` form.
 
 When upgrading from a version that predates account roles, set `LEGACY_ADMIN_USERNAME` to the username of the account that should become the first administrator before starting the upgraded server. The account keeps its password and vaults. Other existing accounts become Users and keep their device keys. You can remove `LEGACY_ADMIN_USERNAME` after the first successful start.
 
