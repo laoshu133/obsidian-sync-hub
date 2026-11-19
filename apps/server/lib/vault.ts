@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "./db";
 import { blobs, snapshots, vaults } from "./schema";
 import { createHash } from "node:crypto";
+import { findTags } from "../web/server/noteContent.js";
 import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "./vault-history";
 
 export async function assertVaultAccess(vaultName: string, username: string): Promise<void> {
@@ -50,22 +51,55 @@ export async function readVaultFile(vaultName: string, path: string) {
 }
 
 export async function searchVault(vaultName: string, query: string) {
-  const files = (await listVaultFiles(vaultName)).filter((file) => file.kind === "text");
+  const events = await loadVaultEvents(getDb(), vaultName);
+  const files = listActiveFiles(events).filter((file) => file.kind === "text");
   const lower = query.toLowerCase();
-  const matches = [];
+  const tagQuery = lower.startsWith("tag:") ? lower.slice(4).trim().replace(/^#/, "").replace(/\/+$/, "") : null;
+  const matchesForFile = [];
   for (const file of files) {
-    const note = await readVaultFile(vaultName, file.path);
-    const index = note.content.toLowerCase().indexOf(lower);
+    if (tagQuery !== null && !/\.md$/i.test(file.path)) continue;
+    const content = loadTextDocument(fileHistory(events, file.path)).getText("content").toString();
+    if (tagQuery !== null) {
+      const lines = content.split(/\r?\n/);
+      const matches = findTags(lines).flatMap(({ line, idx, text }) => {
+        const tag = readTag(text).toLowerCase();
+        if (!tagQuery || (tag !== tagQuery && !tag.startsWith(`${tagQuery}/`))) return [];
+        return [{ line: line + 1, text: lines[line], start: Math.max(0, idx), length: text.length }];
+      });
+      if (matches.length) matchesForFile.push({ path: file.path, nameMatch: false, excerpt: matches[0].text, matches });
+      continue;
+    }
+    const index = content.toLowerCase().indexOf(lower);
     if (file.path.toLowerCase().includes(lower) || index >= 0) {
-    const lines = note.content.split("\n");
+    const lines = content.split("\n");
     const contentMatches = lines.flatMap((text, line) => {
       const start = text.toLowerCase().indexOf(lower);
       return start < 0 ? [] : [{ line: line + 1, text, start, length: query.length }];
     });
-    matches.push({ path: file.path, nameMatch: file.path.toLowerCase().includes(lower), excerpt: index >= 0 ? note.content.slice(Math.max(0, index - 80), index + query.length + 160) : "", matches: contentMatches });
+    matchesForFile.push({ path: file.path, nameMatch: file.path.toLowerCase().includes(lower), excerpt: index >= 0 ? content.slice(Math.max(0, index - 80), index + query.length + 160) : "", matches: contentMatches });
     }
   }
-  return matches;
+  return matchesForFile;
+}
+
+const readTag = (value: string) => value.replace(/^#/, "").replace(/\/+$/, "");
+
+export async function listVaultTags(vaultName: string) {
+  const events = await loadVaultEvents(getDb(), vaultName);
+  const tags = new Map<string, { tag: string; paths: Set<string> }>();
+  for (const { path, kind } of listActiveFiles(events)) {
+    if (kind !== "text" || !/\.md$/i.test(path)) continue;
+    const content = loadTextDocument(fileHistory(events, path)).getText("content").toString();
+    for (const { text } of findTags(content.split(/\r?\n/))) {
+      const tag = readTag(text);
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      const entry = tags.get(key);
+      if (entry) entry.paths.add(path);
+      else tags.set(key, { tag, paths: new Set([path]) });
+    }
+  }
+  return Array.from(tags.values(), ({ tag, paths }) => ({ tag, paths: [...paths] }));
 }
 
 export async function saveHistory(vaultName: string, path: string, content: string): Promise<void> {

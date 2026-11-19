@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { ExchangeRequest, ExchangeResponse, StoredSyncEvent, SyncEvent } from "@sync-hub/protocol";
 import { getDb } from "./db.js";
-import { snapshots, syncEvents, vaults } from "./schema.js";
+import { snapshots, syncEvents, vaultShortcuts, vaults } from "./schema.js";
 import { fileHistory, loadTextDocument, loadVaultEvents } from "./vault-history.js";
 
 const realtime = globalThis as unknown as { syncHubNotify?: (vaultId: string) => void };
@@ -14,7 +14,7 @@ export async function exchange(vaultName: string, input: ExchangeRequest): Promi
   return pull(vaultName, input.cursor, accepted, input.events.map((event) => event.eventId).filter((id) => !accepted.includes(id)));
 }
 
-type VaultTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+export type VaultTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 export async function commitVaultEvents(
   vaultName: string,
@@ -51,6 +51,10 @@ export async function commitVaultEvents(
         mtime: event.mtime,
       }).onConflictDoNothing({ target: [syncEvents.vaultName, syncEvents.eventId] }).returning({ cursor: syncEvents.cursor });
       if (result[0]) {
+        if (event.operation === "rename" && event.oldPath) {
+          await tx.update(vaultShortcuts).set({ path: event.path })
+            .where(and(eq(vaultShortcuts.vaultName, vaultName), eq(vaultShortcuts.path, event.oldPath)));
+        }
         await tx.update(vaults).set({ nextCursor: sql`${vaults.nextCursor} + 1` }).where(eq(vaults.fullName, vaultName));
         if (event.kind === "text" && payload) {
           const history = fileHistory(await loadVaultEvents(tx, vaultName), event.path);

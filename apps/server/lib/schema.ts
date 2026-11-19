@@ -71,3 +71,21 @@ export const blobs = pgTable("blobs", {
   size: integer("size").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const trashDismissals = pgTable("vault_trash_dismissals", {
+  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  eventId: text("event_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.vaultName, table.eventId] }),
+]);
+
+export const vaultShortcuts = pgTable("vault_shortcuts", {
+  vaultName: text("vault_name").notNull().references(() => vaults.fullName, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["bookmark", "link"] }).notNull(),
+  id: text("id").notNull(),
+  path: text("path").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.vaultName, table.kind, table.id] }),
+  index("vault_shortcuts_path").on(table.vaultName, table.path),
+]);
