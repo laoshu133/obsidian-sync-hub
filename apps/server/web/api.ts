@@ -1,4 +1,4 @@
-import type { NotesConfig } from '@/lib/web/note-tools';
+import type { ObsidianConfigs } from '@sync-hub/protocol';
 import { t } from './i18n';
 import type { TreeItem, TrashItem, SearchResult } from './types';
 import { useStore } from './store';
@@ -172,7 +172,7 @@ export const filesApi = {
   createNote: (path: string, content?: string) => post(syncUrl('/files'), { path, content }),
   // Devuelve la ruta dentro del vault donde se ha guardado el adjunto
   uploadAttachment: (notePath: string, file: Blob, name: string): Promise<{ path: string }> =>
-    upload(new URLSearchParams({ name }), file),
+    upload(new URLSearchParams({ name, notePath }), file),
   // Sube un archivo (nota o imagen) a la carpeta `folder` ('' = raíz); devuelve la ruta guardada
   uploadToFolder: (folder: string, file: Blob, name: string): Promise<{ path: string }> =>
     upload(new URLSearchParams({ folder, name }), file),
@@ -188,6 +188,10 @@ const upload = (params: URLSearchParams, file: Blob) =>
     headers: { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
   });
+
+export const obsidianApi = {
+  getConfig: () => request<ObsidianConfigs>(syncUrl('/obsidian-config'), { cache: 'no-store' }),
+};
 
 export const trashApi = {
   list: (): Promise<TrashItem[]> => request(syncUrl('/trash')),
@@ -230,9 +234,6 @@ export const settingsApi = {
     request('/settings/prefs', { method: 'POST', json: changes, keepalive: true }),
   getVaultStats: (): Promise<VaultStats> => request('/settings/vault-stats'),
   getUpdate: (): Promise<UpdateStatus> => request('/settings/update'),
-  getNotes: () => request<NotesConfig>(syncUrl('/note-settings'), { cache: 'no-store' }),
-  setNotes: (settings: NotesConfig) =>
-    request<NotesConfig>(syncUrl('/note-settings'), { method: 'PUT', json: settings }),
   getLimits: (): Promise<ServerLimits> => request('/settings/limits'),
   getVault: (): Promise<{ vaultPath: string }> => request('/settings/vault'),
   // Exige la contraseña actual además de la sesión

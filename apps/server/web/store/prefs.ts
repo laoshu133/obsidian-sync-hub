@@ -110,7 +110,7 @@ const applyFont = (kind: FontKind, name: string) => {
 };
 
 // Longitud de línea legible: limita el ancho del texto de la nota con la variable CSS --line-width
-const applyReadableLineLength = (enabled: boolean) =>
+export const applyReadableLineLength = (enabled: boolean) =>
   document.documentElement.style.setProperty('--line-width', enabled ? '720px' : 'none');
 
 const readTheme = (): Theme => {

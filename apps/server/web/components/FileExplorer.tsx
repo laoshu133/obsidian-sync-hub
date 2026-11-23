@@ -1,3 +1,5 @@
+import { newNoteFolder } from '@/lib/web/obsidian-config';
+import { obsidianApi } from '../api';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import SidebarHeader from './SidebarHeader';
 import { useStore, hiddenMatchers, isHiddenPath, parseHiddenExtensions, hasHiddenExtension } from '../store';
@@ -558,7 +560,12 @@ export default function FileExplorer() {
         <button
           className="icon-btn"
           title={t('file.createNote')}
-          onClick={() => setDialog({ kind: 'new-note', path: '' })}
+          onClick={() => {
+            void obsidianApi.getConfig().then(
+              (config) => setDialog({ kind: 'new-note', path: newNoteFolder(config['app.json'], activeTab ?? undefined) }),
+              (error) => notify('new-note', t('file.createNoteError', { error: String(error) }), 'error'),
+            );
+          }}
         >
           <IconFileNew size={16} />
         </button>

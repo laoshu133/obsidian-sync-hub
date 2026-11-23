@@ -2,11 +2,12 @@
 // (NoteShortcuts). Aquí vive la lógica común para que no se comporten distinto según se haga
 // con el ratón o con el teclado. El cálculo de rutas está en src/paths.ts
 import { useStore } from '../store';
-import { filesApi } from '../api';
+import { filesApi, obsidianApi } from '../api';
 import { flushPendingSave, changeNotePath } from './Editor';
-import { fileName, joinPath, parentFolder } from '../paths';
+import { fileName, joinPath } from '../paths';
 import { notify } from '../toast';
 import { t } from '../i18n';
+import { newNoteFolder } from '@/lib/web/obsidian-config';
 
 export const refreshTree = async () => useStore.getState().setTree(await filesApi.getTree());
 
@@ -14,10 +15,10 @@ export const refreshTree = async () => useStore.getState().setTree(await filesAp
 // no hay ninguna). Se abre en una pestaña nueva y en modo edición; el nombre se cambia en el título
 export const createUntitledNote = async () => {
   const { activeTab, addTab, setActiveTab, setEditMode, expandedFolders, toggleFolder } = useStore.getState();
-  const folder = activeTab ? parentFolder(activeTab) : '';
   try {
     // El árbol se relee: la nota puede haberse creado en otro dispositivo
-    const tree = await filesApi.getTree();
+    const [tree, config] = await Promise.all([filesApi.getTree(), obsidianApi.getConfig()]);
+    const folder = newNoteFolder(config['app.json'], activeTab ?? undefined);
     const taken = new Set(tree.map((item) => item.path.toLowerCase()));
     const base = t('file.untitled');
     let path = joinPath(folder, `${base}.md`);

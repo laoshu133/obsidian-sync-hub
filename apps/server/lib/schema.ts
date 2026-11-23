@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { accountRoles } from "./roles.js";
-import type { NotesConfig } from "./web/note-tools";
+import type { ObsidianConfig, ObsidianConfigFile } from "@sync-hub/protocol";
 
 export const accountRole = pgEnum("account_role", accountRoles);
 
@@ -45,8 +45,15 @@ export const vaults = pgTable("vaults", {
 
 export const vaultNoteSettings = pgTable("vault_note_settings", {
   vaultId: uuid("vault_id").primaryKey().references(() => vaults.id, { onDelete: "cascade" }),
-  settings: jsonb("settings").$type<NotesConfig>().notNull(),
+  settings: jsonb("settings").notNull(),
 });
+
+export const vaultObsidianConfigs = pgTable("vault_obsidian_configs", {
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
+  file: text("file").$type<ObsidianConfigFile>().notNull(),
+  content: jsonb("content").$type<ObsidianConfig>(),
+  modifiedAt: bigint("modified_at", { mode: "number" }).notNull(),
+}, (table) => [primaryKey({ columns: [table.vaultId, table.file] })]);
 
 export const apiKeys = pgTable("api_keys", {
   prefix: text("prefix").primaryKey(),

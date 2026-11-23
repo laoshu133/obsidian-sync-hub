@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bookmark, Copy, Trash2 } from 'lucide-react';
 import SidebarHeader from './SidebarHeader';
+import ObsidianBookmarks from './ObsidianBookmarks';
 import { currentSyncHubVault, shortcutsApi, type ShortcutKind, type VaultShortcut } from '../api';
 import { useStore } from '../store';
 import { fileName } from '../paths';
@@ -85,10 +86,11 @@ export default function ShortcutsPanel({ kind }: { kind: ShortcutKind }) {
   return <>
     <SidebarHeader title={bookmarks ? 'Bookmarks' : 'Short links'} />
     <div className={styles.panel}>
+      {bookmarks && <ObsidianBookmarks />}
       {bookmarks ? (
         <button type="button" className={styles.action} disabled={!activeTab || busy}
           onClick={() => { if (activeTab) void update(() => shortcutsApi.create('bookmark', activeTab)); }}>
-          <Bookmark size={15} /> Bookmark open file
+          <Bookmark size={15} /> Bookmark open file in Web
         </button>
       ) : (
         <form className={styles.form} onSubmit={addLink}>
@@ -106,7 +108,7 @@ export default function ShortcutsPanel({ kind }: { kind: ShortcutKind }) {
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {items?.length === 0 && <p className={styles.empty}>{bookmarks ? 'No bookmarks yet' : 'No short links yet'}</p>}
+      {items?.length === 0 && <p className={styles.empty}>{bookmarks ? 'No Web bookmarks yet' : 'No short links yet'}</p>}
       {!!items?.length && <ul className={styles.list}>
         {items?.map((item) => {
           const missing = !tree.some((file) => file.path === item.path);

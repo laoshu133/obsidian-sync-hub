@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyTemplate, dailyNotePath, defaultNotesConfig, templateFiles } from "./note-tools";
-import { parseVaultNoteSettings } from "./vault-note-settings";
+import { applyTemplate, dailyNotePath, templateFiles } from "./note-tools";
+import { readNoteTools, attachmentFolder, newNoteFolder } from "./obsidian-config";
 
 const date = new Date(2026, 10, 23, 17, 6);
 
@@ -30,17 +30,24 @@ describe("vault note tools", () => {
     expect(templateFiles(tree, "")).toEqual([]);
   });
 
-  it("accepts root and normalizes relative settings from the UI", () => {
-    const config = parseVaultNoteSettings({
-      dailyNotes: { ...defaultNotesConfig.dailyNotes, folder: "/", template: "Templates/Cafe\u0301" },
-      templates: { ...defaultNotesConfig.templates, folder: "Templates/" },
+  it("reads and normalizes standard Obsidian configuration paths", () => {
+    const config = readNoteTools({
+      "daily-notes.json": { folder: "/", template: "Templates/Cafe\u0301" },
+      "templates.json": { folder: "Templates/" },
     });
     expect(config.dailyNotes).toEqual({ folder: "", format: "YYYY-MM-DD", template: "Templates/Café.md" });
     expect(config.templates.folder).toBe("Templates");
+    expect(readNoteTools({}).templates.folder).toBe("");
   });
 
-  it.each(["../diary", "/diary", "journal/../diary"])("rejects invalid daily folder %s", (folder) => {
-    expect(() => parseVaultNoteSettings({ ...defaultNotesConfig, dailyNotes: { ...defaultNotesConfig.dailyNotes, folder } }))
-      .toThrow("Invalid vault path");
+  it.each(["../diary", "/diary", "journal/../diary"])("falls back safely for invalid folder %s", (folder) => {
+    expect(readNoteTools({ "daily-notes.json": { folder } }).dailyNotes.folder).toBe("");
+  });
+
+  it("uses the app's note and attachment destination settings", () => {
+    expect(newNoteFolder({ newFileLocation: "current" }, "Notes/A.md")).toBe("Notes");
+    expect(newNoteFolder({ newFileLocation: "folder", newFileFolderPath: "Inbox" })).toBe("Inbox");
+    expect(attachmentFolder({ attachmentFolderPath: "./assets" }, "Notes/A.md")).toBe("Notes/assets");
+    expect(attachmentFolder({ attachmentFolderPath: "/" }, "Notes/A.md")).toBe("");
   });
 });

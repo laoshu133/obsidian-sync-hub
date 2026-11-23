@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { pathFromSegments } from "@/lib/web/document-route";
 import { loadOwnedVault } from "@/lib/web/vault-route";
+import { loadObsidianConfigs } from "@/lib/obsidian-config";
 import { VaultEditor } from "./vault-editor";
 
 export async function VaultPage({ params }: { params: Promise<{ username: string; vault: string; path?: string[] }> }) {
@@ -17,5 +18,6 @@ export async function VaultPage({ params }: { params: Promise<{ username: string
     initialPath = file.path;
   }
 
-  return <VaultEditor vaultId={fullName} vaultName={vault.name} initialFiles={files} initialPath={initialPath} />;
+  const configs = await loadObsidianConfigs(vault.id);
+  return <VaultEditor configs={configs} vaultId={fullName} vaultName={vault.name} initialFiles={files} initialPath={initialPath} />;
 }

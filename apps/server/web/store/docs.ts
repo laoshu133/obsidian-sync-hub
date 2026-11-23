@@ -39,6 +39,7 @@ export interface DocsSlice {
   setEditMode: (mode: boolean) => void;
   // Editar el archivo como texto plano, sin formato ni panel de propiedades
   rawMode: boolean;
+  defaultRawMode: boolean;
   setRawMode: (raw: boolean) => void;
 }
 
@@ -69,10 +70,11 @@ export const createDocsSlice: StateCreator<AppStore, [], [], DocsSlice> = (set) 
       const idx = state.tabs.findIndex((t) => t.path === state.activeTab);
       const editMode = state.defaultEditMode;
       // Sin pestaña activa: crear una; si no, reemplazar la activa
-      if (idx < 0) return { tabs: [...state.tabs, tab], activeTab: path, editMode };
+      const rawMode = editMode && state.defaultRawMode;
+      if (idx < 0) return { tabs: [...state.tabs, tab], activeTab: path, editMode, rawMode };
       const tabs = [...state.tabs];
       tabs[idx] = tab;
-      return { tabs, activeTab: path, editMode };
+      return { tabs, activeTab: path, editMode, rawMode };
     }),
   // Si la ruta es una carpeta, afecta también a todo lo que contiene (y a las carpetas desplegadas)
   renameTab: (oldPath, newPath) =>
@@ -106,7 +108,8 @@ export const createDocsSlice: StateCreator<AppStore, [], [], DocsSlice> = (set) 
       return { tabs: state.tabs.map((t) => (t.path === path ? { ...t, isDirty } : t)) };
     }),
   editMode: initialDefaultEditMode,
-  setEditMode: (mode) => set(mode ? { editMode: mode } : { editMode: mode, rawMode: false }),
+  setEditMode: (mode) => set((state) => ({ editMode: mode, rawMode: mode && (state.editMode ? state.rawMode : state.defaultRawMode) })),
   rawMode: false,
+  defaultRawMode: false,
   setRawMode: (raw) => set({ rawMode: raw }),
 });

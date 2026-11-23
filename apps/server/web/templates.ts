@@ -1,8 +1,9 @@
 import { useStore } from './store';
 import { fileName, noteTitle } from './paths';
-import { ApiError, filesApi, settingsApi } from './api';
+import { ApiError, filesApi, obsidianApi } from './api';
 import { getLang, t } from './i18n';
 import { applyTemplate, dailyNotePath } from '@/lib/web/note-tools';
+import { readNoteTools } from '@/lib/web/obsidian-config';
 import type { TreeItem } from './types';
 
 function findDailyNote(tree: TreeItem[], path: string) {
@@ -16,7 +17,8 @@ export async function openDailyNote() {
   const { setTree, openFile, setEditMode } = useStore.getState();
   const now = new Date();
   const lang = getLang();
-  const [config, tree] = await Promise.all([settingsApi.getNotes(), filesApi.getTree()]);
+  const [files, tree] = await Promise.all([obsidianApi.getConfig(), filesApi.getTree()]);
+  const config = readNoteTools(files);
   const path = dailyNotePath(config.dailyNotes, now, lang);
   setTree(tree);
 

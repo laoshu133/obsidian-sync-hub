@@ -13,7 +13,7 @@ export interface NotesConfig {
 
 export const defaultNotesConfig: NotesConfig = {
   dailyNotes: { folder: "", format: DEFAULT_DATE_FORMAT, template: "" },
-  templates: { folder: "Templates", dateFormat: DEFAULT_DATE_FORMAT, timeFormat: DEFAULT_TIME_FORMAT },
+  templates: { folder: "", dateFormat: DEFAULT_DATE_FORMAT, timeFormat: DEFAULT_TIME_FORMAT },
 };
 
 export const formatDate = (date: Date, format: string, locale: string) => moment(date).locale(locale).format(format);
