@@ -74,3 +74,6 @@ export async function hashContent(bytes: Uint8Array): Promise<string> {
 export function isTextPath(path: string): boolean {
   return /\.(md|markdown|json|canvas|css|js|ts|txt|yaml|yml|csv|svg)$/i.test(path);
 }
+
+export { configObject, obsidianConfigFiles, projectObsidianConfig } from "./obsidian-config.js";
+export type { ObsidianConfig, ObsidianConfigFile, ObsidianConfigs } from "./obsidian-config.js";

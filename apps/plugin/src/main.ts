@@ -4,6 +4,7 @@ import { type ButtonComponent, MarkdownView, Modal, Notice, Platform, Plugin, Pl
 import { RealtimeConnection } from "./realtime";
 import { checkManualVault, hasRemoteCheckpoint, listRemoteVaults, normalizeServerUrl, type RemoteVault } from "./connection";
 import { conflictCopyPath, mergeStrategies, RemoteVaultContents, type MergeStrategy } from "./initial-merge";
+import { readConfigChanges } from "./obsidian-config";
 import { SYNC_LOG_VIEW, SyncLog, SyncLogView } from "./sync-log";
 
 interface Settings {
@@ -67,6 +68,8 @@ export default class SyncHubPlugin extends Plugin {
   private readonly awaitingInitialization = new Set<string>();
   private syncingPromise?: Promise<void>;
   private ignored = new IgnoreRules([]);
+  private nextConfigScan = 0;
+  private configSyncFailed = false;
 
   async onload() {
     const saved = await this.loadData() as (Partial<SavedBinding> & { previousBindings?: SavedBinding[] }) | null;
@@ -109,6 +112,7 @@ export default class SyncHubPlugin extends Plugin {
 
   private async loadState(state: Record<string, string>) {
     this.documents = new VaultDocuments();
+    this.nextConfigScan = 0;
     this.awaitingInitialization.clear();
     this.store = new PluginDataStore((value) => this.persistState(value), state);
     this.outbox = new Outbox(this.store);
@@ -164,7 +168,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleEditor(path: string, content: string) {
-    if (this.switchingConnection || !this.reconciled || this.remoteApplying || this.ignored.ignores(path)) return;
+    if (this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(path)) return;
     this.pendingWrites.set(path, content);
     this.observed.set(path, content);
     const existing = this.debouncers.get(path);
@@ -190,7 +194,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleFile(file: TFile) {
-    if (this.switchingConnection || !this.reconciled || this.remoteApplying || this.ignored.ignores(file.path)) return;
+    if (this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(file.path)) return;
     const existing = this.debouncers.get(file.path);
     if (existing) clearTimeout(existing);
     this.debouncers.set(file.path, setTimeout(() => {
@@ -212,8 +216,7 @@ export default class SyncHubPlugin extends Plugin {
   private async captureFile(file: TFile) {
     try {
       const path = normalizeVaultPath(file.path);
-      if (path.startsWith(`${this.app.vault.configDir}/plugins/${this.manifest.id}/`)) return;
-      if (path.startsWith(`${this.app.vault.configDir}/`)) return;
+      if (!this.isSyncable(path)) return;
       if (isTextPath(path)) {
         const content = await this.app.vault.read(file);
         if (this.pendingWrites.has(path) && this.pendingWrites.get(path) !== content) return;
@@ -235,7 +238,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private async rename(file: TFile, oldPath: string) {
-    if (this.ignored.ignores(file.path)) return;
+    if (!this.isSyncable(file.path) || this.isConfigPath(oldPath)) return;
     const normalized = normalizeVaultPath(oldPath);
     this.documents.move(normalized, file.path);
     await this.documents.checkpoint(file.path, this.store!);
@@ -245,7 +248,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private async remove(path: string) {
-    if (this.ignored.ignores(path)) return;
+    if (!this.isSyncable(path)) return;
     await this.enqueue({ operation: "delete", path: normalizeVaultPath(path) });
   }
 
@@ -277,6 +280,7 @@ export default class SyncHubPlugin extends Plugin {
     }
     if (this.syncing) {
       if (manual) this.log.write("info", "Sync already running.");
+      this.wakeAgain = true;
       return;
     }
     if (!this.settings.serverUrl || !this.settings.vaultName || !this.settings.apiKey) {
@@ -294,6 +298,7 @@ export default class SyncHubPlugin extends Plugin {
     const firstSync = !this.syncCompleted;
     let accepted = 0;
     let received = 0;
+    let pollAfter = 5000;
     try {
       if (this.settings.initialMerge && !this.switchingConnection) await this.mergeInitialFiles(this.settings.initialMerge);
       do {
@@ -347,13 +352,15 @@ export default class SyncHubPlugin extends Plugin {
         if (events.length && this.settings.cursor === cursorBefore) this.wakeAgain = true;
         if (this.outbox?.pending().length) this.wakeAgain = true;
         if (!this.syncCompleted) { this.syncCompleted = true; this.wakeAgain = true; }
-        this.scheduleSync(result.pollAfterMs);
+        pollAfter = result.pollAfterMs;
       } while (this.wakeAgain);
       if (manual || firstSync || this.syncFailed || accepted || received) {
         const summary = accepted || received ? `${accepted} changes sent, ${received} received.` : "No changes to sync.";
         this.log.write("info", `Sync completed. ${summary}`);
       }
       this.syncFailed = false;
+      if (this.reconciled && !this.switchingConnection) await this.publishObsidianConfig(manual);
+      this.scheduleSync(this.wakeAgain || this.outbox?.pending().length ? 0 : pollAfter);
     } catch (error) {
       this.syncFailed = true;
       this.report("Sync failed (retrying in 15 seconds)", error);
@@ -366,7 +373,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private async applyRemote(event: StoredSyncEvent) {
-    if (this.ignored.ignores(event.path)) return;
+    if (!this.isSyncable(event.path) || (event.oldPath && this.isConfigPath(event.oldPath))) return;
     this.remoteApplying = true;
     try {
     if (event.operation === "rename" && event.oldPath) {
@@ -545,8 +552,38 @@ export default class SyncHubPlugin extends Plugin {
     }
   }
 
+  private isConfigPath(path: string) {
+    return [this.app.vault.configDir, ".obsidian"].some((directory) => path === directory || path.startsWith(`${directory}/`));
+  }
+
   private isSyncable(path: string) {
-    return !this.ignored.ignores(path) && !path.startsWith(`${this.app.vault.configDir}/`);
+    return !this.ignored.ignores(path) && !this.isConfigPath(path);
+  }
+
+  private async publishObsidianConfig(manual: boolean) {
+    const now = Date.now();
+    if (!this.store || (!manual && now < this.nextConfigScan)) return;
+    this.nextConfigScan = now + 5000;
+    const store = this.store;
+    try {
+      const published = JSON.parse(await store.get("obsidian-config") ?? "{}");
+      const { files, checkpoint } = await readConfigChanges(this.app.vault.adapter, this.app.vault.configDir,
+        published, (path) => this.ignored.ignores(path), now);
+      if (!Object.keys(files).length) return;
+      const endpoint = this.settings.serverUrl.replace(/\/$/, "");
+      const response = await this.http(`${endpoint}/api/v1/sync/obsidian-config?vault=${encodeURIComponent(this.vaultSelector())}`,
+        "PUT", JSON.stringify(files));
+      if (response.status === 404 || response.status === 405) {
+        this.nextConfigScan = now + 60_000;
+        return;
+      }
+      if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+      await store.set("obsidian-config", JSON.stringify(checkpoint));
+      this.configSyncFailed = false;
+    } catch (error) {
+      if (manual || !this.configSyncFailed) this.log.write("error", `Could not sync Obsidian settings: ${this.errorMessage(error)}`);
+      this.configSyncFailed = true;
+    }
   }
 
   private chooseConnectionStrategy(name: string, files: number, remoteCursor: number): Promise<MergeStrategy | "continue" | undefined> {
