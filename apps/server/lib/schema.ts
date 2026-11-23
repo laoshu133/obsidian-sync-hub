@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { accountRoles } from "./roles.js";
+import type { NotesConfig } from "./web/note-tools";
 
 export const accountRole = pgEnum("account_role", accountRoles);
 
@@ -41,6 +42,11 @@ export const vaults = pgTable("vaults", {
   retentionDays: integer("retention_days").default(30).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [uniqueIndex("vault_owner_name").on(table.ownerUsername, table.name)]);
+
+export const vaultNoteSettings = pgTable("vault_note_settings", {
+  vaultId: uuid("vault_id").primaryKey().references(() => vaults.id, { onDelete: "cascade" }),
+  settings: jsonb("settings").$type<NotesConfig>().notNull(),
+});
 
 export const apiKeys = pgTable("api_keys", {
   prefix: text("prefix").primaryKey(),

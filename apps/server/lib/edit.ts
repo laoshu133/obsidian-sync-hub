@@ -4,7 +4,7 @@ import { encodeBase64 } from "@sync-hub/protocol";
 import { reconcileDocument } from "@sync-hub/core";
 import { snapshots } from "./schema";
 import { commitVaultEvents } from "./sync";
-import { contentVersion } from "./vault";
+import { contentVersion, listActiveFiles } from "./vault";
 import { fileHistory, latestContent, loadTextDocument, loadVaultEvents } from "./vault-history";
 
 export class WebEditConflict extends Error {
@@ -23,9 +23,15 @@ export async function saveWebText(vaultId: string, path: string, content: string
 } = {}): Promise<{ saved: boolean; version: string }> {
   const version = contentVersion(content);
   const accepted = await commitVaultEvents(vaultId, async (tx) => {
-    const history = fileHistory(await loadVaultEvents(tx, vaultId), path);
+    const events = await loadVaultEvents(tx, vaultId);
+    const history = fileHistory(events, path);
     const existing = latestContent(history);
-    if (options.create && existing) throw new Error("File already exists");
+    if (options.create) {
+      if (existing) throw new Error("File already exists");
+      if (listActiveFiles(events).some((file) => file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`))) {
+        throw new Error("The note path conflicts with an existing file or folder");
+      }
+    }
     if (existing?.kind === "binary") throw new Error("Cannot edit a binary attachment as text");
     if (!existing && options.baseVersion !== undefined) throw new Error("NOT_FOUND");
 

@@ -210,6 +210,9 @@ importers:
       mermaid:
         specifier: ^11.17.2
         version: 11.17.2
+      moment:
+        specifier: 2.31.0
+        version: 2.31.0
       next:
         specifier: 16.4.6
         version: 16.4.6(@types/node@25.9.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

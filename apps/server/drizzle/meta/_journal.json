@@ -43,6 +43,13 @@
       "when": 1795087515314,
       "tag": "0005_vault_identity_and_key_scopes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795407035705,
+      "tag": "0006_vault_note_settings",
+      "breakpoints": true
     }
   ]
 }
