@@ -6,6 +6,7 @@ import {
   IconCalendarDays, IconFolderOpen, IconLink, IconSearch, IconTag, IconTemplate, IconTrash,
 } from "@/web/components/Icons";
 import { en } from "@/web/i18n/en";
+import { vaultUrl } from "@/lib/web/document-route";
 import type { TFunction } from "@/web/i18n";
 import type { SidebarView } from "@/web/store";
 import styles from "./main-layout.module.css";
@@ -52,7 +53,7 @@ export function VaultRibbon({ vaultId, editor }: { vaultId: string; editor: Vaul
         const { Icon, label: getLabel } = commands[command];
         const label = getLabel(t);
         if (!editor) {
-          return <a key={command} className={styles.control} href={`/${vaultId}?tool=${command}`}
+          return <a key={command} className={styles.control} href={`${vaultUrl(vaultId)}?tool=${command}`}
             title={label} aria-label={label}><Icon size={19} aria-hidden="true" /></a>;
         }
         return <button key={command} type="button" className={styles.control} title={label} aria-label={label}

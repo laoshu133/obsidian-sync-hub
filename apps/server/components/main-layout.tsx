@@ -5,12 +5,13 @@ import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/lib/actions";
+import { vaultNameFromPathname } from "@/lib/web/document-route";
 import { readRaw, writeRaw } from "@/web/store/storage";
 import { VaultRibbon, VaultRibbonContext, type VaultEditorControls } from "./vault-ribbon";
 import { BrandLogo } from "./brand-logo";
 import styles from "./main-layout.module.css";
 
-const settingsPaths = new Set(["/settings", "/keys"]);
+const settingsPaths = new Set(["/settings", "/keys", "/users"]);
 
 export function MainLayout({ children, username, vaultIds }: {
   children: React.ReactNode;
@@ -19,7 +20,7 @@ export function MainLayout({ children, username, vaultIds }: {
 }) {
   const path = usePathname();
   const inSettings = settingsPaths.has(path);
-  const currentId = path.split("/").slice(1, 3).join("/");
+  const currentId = vaultNameFromPathname(path);
   const routeVaultId = vaultIds.includes(currentId) ? currentId : null;
   const storageKey = `sync-hub:last-open-vault:${username}`;
   const [remembered, setRemembered] = useState<string | null>(null);

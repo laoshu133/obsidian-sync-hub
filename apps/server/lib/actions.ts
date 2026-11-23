@@ -11,6 +11,7 @@ import { disconnectKey, issueVaultKey, updateVaultKey } from "./device-keys";
 import { hasWorkspaceAccess } from "./roles";
 import { apiKeys, users, vaults } from "./schema";
 import { isVaultId } from "./vault-selector";
+import { vaultUrl } from "./web/document-route";
 
 export async function loginAction(_previous: string | null, form: FormData): Promise<string | null> {
   const username = String(form.get("username") ?? "").trim().toLowerCase();
@@ -21,7 +22,7 @@ export async function loginAction(_previous: string | null, form: FormData): Pro
   if (!hasWorkspaceAccess(user.role)) redirect("/pending");
   const owned = await getDb().select({ name: vaults.name }).from(vaults)
     .where(eq(vaults.ownerUsername, user.username)).limit(2);
-  redirect(owned.length === 1 ? `/${user.username}/${owned[0].name}` : "/");
+  redirect(owned.length === 1 ? vaultUrl(`${user.username}/${owned[0].name}`) : "/");
 }
 
 export async function logoutAction(): Promise<void> {
@@ -43,7 +44,7 @@ export async function createVaultAction(_previous: string | null, form: FormData
   if (!created) return "A vault with this name already exists";
 
   revalidatePath("/", "layout");
-  redirect(`/${fullName}`);
+  redirect(vaultUrl(fullName));
 }
 
 export async function deleteVaultAction(_previous: string | null, form: FormData): Promise<string | null> {
