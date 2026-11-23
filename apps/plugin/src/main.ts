@@ -126,7 +126,7 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private vaultSelector(): string {
-    return this.settings.vaultId ?? this.settings.vaultName;
+    return this.settings.vaultId || this.settings.vaultName;
   }
 
   private connectRealtime() {
