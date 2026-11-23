@@ -17,7 +17,7 @@ The authenticated App Router group mounts one `MainLayout` with the SVG home lin
 
 The owned vault route establishes the active vault. The home route always shows the user’s vaults, including the file count and latest activity for each. Sign-in opens the only vault automatically when the account has exactly one. Cross-vault navigation loads a fresh editor document to isolate Obsidita's per-document store and queued saves. The note path in the URL restores the active note after a reload.
 
-Vault navigation follows the order in Obsidita's default ribbon at `fde9a71`. Sync Hub stores bookmarks and short links per vault, and updates their target paths when a file is renamed. Short links use the same session and vault ownership checks as regular note URLs. Daily notes default to a root-level `YYYY-MM-DD.md` file. The template picker prefers the `Templates/` folder and falls back to other Markdown files.
+Vault navigation follows the order in Obsidita's default ribbon at `fde9a71`. Sync Hub stores bookmarks and short links per vault, and updates their target paths when a file is renamed. Short links use the same session and vault ownership checks as regular note URLs. Vault settings store the daily note folder, date format, optional template, and template folder and formats against the Vault UUID. Daily notes default to a root-level `YYYY-MM-DD.md` file. The template picker lists Markdown notes from the configured folder and its subfolders, defaulting to `Templates/`. Daily notes and template edits use the existing note write and sync flow. The web settings apply independently of the Obsidian app's configuration.
 
 ## Resource model
 

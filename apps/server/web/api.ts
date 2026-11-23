@@ -1,3 +1,4 @@
+import type { NotesConfig } from '@/lib/web/note-tools';
 import { t } from './i18n';
 import type { TreeItem, TrashItem, SearchResult } from './types';
 import { useStore } from './store';
@@ -206,17 +207,6 @@ export const shortcutsApi = {
     request(syncUrl(`/shortcuts?${new URLSearchParams({ kind, key })}`), { method: 'DELETE' }),
 };
 
-// Ajustes de los plugins de notas diarias y plantillas de Obsidian ('' = valor por defecto)
-export interface NotesConfig {
-  dailyNotes: { folder: string; format: string; template: string };
-  templates: { folder: string; dateFormat: string; timeFormat: string };
-}
-
-export interface NotesConfigUpdate {
-  dailyNotes?: Partial<NotesConfig['dailyNotes']>;
-  templates?: Partial<NotesConfig['templates']>;
-}
-
 export interface UpdateStatus {
   enabled: boolean;
   current: string;
@@ -240,11 +230,9 @@ export const settingsApi = {
     request('/settings/prefs', { method: 'POST', json: changes, keepalive: true }),
   getVaultStats: (): Promise<VaultStats> => request('/settings/vault-stats'),
   getUpdate: (): Promise<UpdateStatus> => request('/settings/update'),
-  getNotes: (): Promise<NotesConfig> => Promise.resolve({
-    dailyNotes: { folder: '', format: 'YYYY-MM-DD', template: '' },
-    templates: { folder: 'Templates', dateFormat: 'YYYY-MM-DD', timeFormat: 'HH:mm' },
-  }),
-  setNotes: (changes: NotesConfigUpdate): Promise<NotesConfig> => post('/settings/notes', changes),
+  getNotes: () => request<NotesConfig>(syncUrl('/note-settings'), { cache: 'no-store' }),
+  setNotes: (settings: NotesConfig) =>
+    request<NotesConfig>(syncUrl('/note-settings'), { method: 'PUT', json: settings }),
   getLimits: (): Promise<ServerLimits> => request('/settings/limits'),
   getVault: (): Promise<{ vaultPath: string }> => request('/settings/vault'),
   // Exige la contraseña actual además de la sesión

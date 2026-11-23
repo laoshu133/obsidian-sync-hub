@@ -3,10 +3,12 @@ import { VaultRibbonContext, isVaultCommand, isVaultPanel, type VaultCommand } f
 import { useStore } from '../store';
 import styles from './VaultWorkspace.module.css';
 import { filesApi, settingsApi } from '../api';
-import { openDailyNote, templateFiles, applyTemplate } from '../templates';
+import { openDailyNote } from '../templates';
+import { applyTemplate, templateFiles, type NotesConfig } from '@/lib/web/note-tools';
 import { insertIntoNote } from './Editor';
 import { QuickOpenDialog } from './FileDialogs';
-import { t, useT } from '../i18n';
+import NoteToolsSettings from './NoteToolsSettings';
+import { getLang, t, useT } from '../i18n';
 import { notify } from '../toast';
 import { isNote, noteTitle } from '../paths';
 
@@ -14,32 +16,39 @@ const openToday = () =>
   openDailyNote().catch((err) => notify('daily', t('daily.openError', { error: (err as Error).message }), 'error'));
 
 // "Insertar plantilla": elige una nota de la carpeta de plantillas y la inserta en el cursor de la nota abierta
-function useTemplatePicker() {
-  const [picker, setPicker] = useState<{ target: string; files: { path: string; name: string }[] } | null>(null);
+function useTemplatePicker(openSettings: () => void) {
+  const [picker, setPicker] = useState<{
+    target: string;
+    files: { path: string; name: string }[];
+    settings: NotesConfig['templates'];
+  } | null>(null);
 
   const open = useCallback(async () => {
     const { activeTab, setTree } = useStore.getState();
     if (!activeTab || !isNote(activeTab)) return notify('templates', t('templates.openNoteFirst'), 'info');
     try {
-      const { templates } = await settingsApi.getNotes();
-      const tree = await filesApi.getTree();
+      const [{ templates }, tree] = await Promise.all([settingsApi.getNotes(), filesApi.getTree()]);
+      if (activeTab !== useStore.getState().activeTab) return;
       setTree(tree);
-      const preferred = templateFiles(tree, templates.folder).filter(({ path }) => path !== activeTab);
-      const files = preferred.length ? preferred : tree.filter(({ path, type }) => type === 'file' && path !== activeTab);
-      setPicker({ target: activeTab, files });
+      if (!templates.folder) {
+        notify('templates', t('templates.configureFolder'), 'info');
+        openSettings();
+        return;
+      }
+      const files = templateFiles(tree, templates.folder).filter(({ path }) => path !== activeTab);
+      setPicker({ target: activeTab, files, settings: templates });
     } catch (err) {
       notify('templates', t('templates.loadError', { error: (err as Error).message }), 'error');
     }
-  }, []);
+  }, [openSettings]);
 
   const insert = async (path: string) => {
-    const activeTab = picker?.target;
-    if (!activeTab || activeTab !== useStore.getState().activeTab) return;
+    if (!picker || picker.target !== useStore.getState().activeTab) return;
+    const { target, settings } = picker;
     try {
-      const [{ content }, { templates }] = await Promise.all([filesApi.readFile(path), settingsApi.getNotes()]);
-      if (activeTab !== useStore.getState().activeTab) return;
-      const title = noteTitle(activeTab);
-      insertIntoNote(activeTab, applyTemplate(content, title, templates));
+      const { content } = await filesApi.readFile(path);
+      if (target !== useStore.getState().activeTab) return;
+      insertIntoNote(target, applyTemplate(content, noteTitle(target), settings, new Date(), getLang()));
     } catch (err) {
       notify('templates', t('templates.insertError', { error: (err as Error).message }), 'error');
     }
@@ -50,7 +59,7 @@ function useTemplatePicker() {
       files={picker.files}
       title={t('templates.insert')}
       placeholder={t('templates.search')}
-      label={(path) => path.replace(/\.md$/i, '')}
+      emptyText={picker.files.length === 0 ? t('templates.none', { folder: picker.settings.folder }) : undefined}
       onSelect={insert}
       onClose={() => setPicker(null)}
     />
@@ -63,7 +72,9 @@ export default function VaultTools({ vaultId, vaultName }: { vaultId?: string; v
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const sidebarView = useStore((s) => s.sidebarView);
   const showSidebarView = useStore((s) => s.showSidebarView);
-  const { open: openTemplates, dialog } = useTemplatePicker();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const { open: openTemplates, dialog } = useTemplatePicker(openSettings);
   const translate = useT();
   const registerEditor = useContext(VaultRibbonContext);
 
@@ -100,6 +111,7 @@ export default function VaultTools({ vaultId, vaultName }: { vaultId?: string; v
   return (
     <header className={styles.toolbar}>
       <h1 title={vaultName}>{vaultName}</h1>
+      {vaultId && <NoteToolsSettings open={settingsOpen} onOpenChange={setSettingsOpen} />}
       {dialog}
     </header>
   );

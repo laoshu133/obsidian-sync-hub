@@ -327,6 +327,7 @@ export function QuickOpenDialog({
         autoFocus
         className="file-dialog-input"
         placeholder={placeholder ?? t('quickOpen.search')}
+        aria-label={placeholder ?? t('quickOpen.search')}
         value={filter}
         onChange={(e) => {
           setFilter(e.target.value);
