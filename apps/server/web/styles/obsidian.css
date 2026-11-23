@@ -730,9 +730,10 @@ button.note-info-item {
   border-left-color: var(--text-normal);
 }
 
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused .cm-selectionBackground {
-  background-color: rgba(var(--interactive-accent-rgb), 0.3);
+/* Match CodeMirror's focused selector so its opaque default cannot cover text. */
+.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(var(--interactive-accent-rgb), 0.26);
 }
 
 /* Por defecto la selección va detrás del texto y el fondo opaco de los bloques de código la tapa */
