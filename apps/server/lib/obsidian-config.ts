@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import {
   configObject, obsidianConfigFiles, projectObsidianConfig,
   type ObsidianConfig, type ObsidianConfigFile, type ObsidianConfigs,
@@ -35,6 +35,7 @@ export async function syncObsidianConfigs(vaultId: string, updates: ConfigUpdate
 }
 
 export async function loadObsidianConfigs(vaultId: string): Promise<ObsidianConfigs> {
-  const rows = await getDb().select().from(vaultObsidianConfigs).where(eq(vaultObsidianConfigs.vaultId, vaultId));
+  const rows = await getDb().select().from(vaultObsidianConfigs)
+    .where(and(eq(vaultObsidianConfigs.vaultId, vaultId), ne(vaultObsidianConfigs.file, "workspaces.json")));
   return Object.fromEntries(rows.flatMap(({ file, content }) => content ? [[file, content]] : []));
 }

@@ -21,14 +21,12 @@ import PdfViewer from './PdfViewer';
 import StatusBar from './StatusBar';
 import TextViewer from './TextViewer';
 import { isImage, isPdf, isPlainText } from '../attachments';
-import NoteMenu from './NoteMenu';
 import NoteShortcuts from './NoteShortcuts';
-import { IconBook, IconEdit, IconSearch } from './Icons';
 import { useT } from '../i18n';
 import Toasts from './Toasts';
 import { useSyncNotifications } from '../syncNotify';
 import { useIsMobile } from '../mobile';
-import { isNote, noteTitle } from '../paths';
+import { isNote } from '../paths';
 import { useNoteLoader } from '../noteLoader';
 import { useExternalCheck } from '../externalCheck';
 import { useGlobalShortcuts } from '../globalShortcuts';
@@ -117,7 +115,6 @@ function SidebarResizer() {
 export default function VaultWorkspace({ vaultId, vaultName }: { vaultId?: string; vaultName: string }) {
   const activeTab = useStore((s) => s.activeTab);
   const editMode = useStore((s) => s.editMode);
-  const setEditMode = useStore((s) => s.setEditMode);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const sidebarView = useStore((s) => s.sidebarView);
   const sidebarWidth = useStore((s) => s.sidebarWidth);
@@ -128,10 +125,7 @@ export default function VaultWorkspace({ vaultId, vaultName }: { vaultId?: strin
   const activeIsImage = !!activeTab && isImage(activeTab);
   const pdfViewer = useStore((s) => s.pdfViewer);
   const activeIsPdf = pdfViewer && !!activeTab && isPdf(activeTab);
-  const showTabHeader = useStore((s) => s.showTabHeader);
   const conflict = useStore((s) => s.conflicts[0]);
-  const tabCount = useStore((s) => s.tabs.length);
-  const revealFolder = useStore((s) => s.revealFolder);
   const mobile = useIsMobile();
   const t = useT();
   useSyncNotifications();
@@ -165,16 +159,6 @@ export default function VaultWorkspace({ vaultId, vaultName }: { vaultId?: strin
     if (activeTab === path) setFileContent(theirs);
   };
 
-  const editToggle = activeTab && isNote(activeTab) && (
-    <button
-      className="icon-btn"
-      title={editMode ? t('note.toReading') : t('note.toEditing')}
-      onClick={() => setEditMode(!editMode)}
-    >
-      {editMode ? <IconBook /> : <IconEdit />}
-    </button>
-  );
-
   return (
     <>
       <VaultTools vaultId={vaultId} vaultName={vaultName} />
@@ -200,48 +184,7 @@ export default function VaultWorkspace({ vaultId, vaultName }: { vaultId?: strin
         {sidebarOpen && !mobile && <SidebarResizer />}
 
         <div className="editor-container">
-          {mobile && (
-            <div className="mobile-header">
-              <div className="mobile-header-title">{activeTab ? noteTitle(activeTab) : ''}</div>
-              <button className="icon-btn" title={t('quickOpen.title')} onClick={() => setQuickOpen(true)}>
-                <IconSearch />
-              </button>
-              {editToggle}
-              {activeTab && <NoteMenu />}
-            </div>
-          )}
-          {/* En el móvil las pestañas solo se muestran si hay más de una */}
-          {(!mobile || tabCount > 1) && <Tabs />}
-          {!mobile && activeTab && showTabHeader && (
-            <div className="breadcrumb">
-              <div className="breadcrumb-path">
-                {activeTab
-                  .replace(/\.md$/i, '')
-                  .split('/')
-                  .map((part, i, arr) => (
-                    <span key={i}>
-                      {i < arr.length - 1 ? (
-                        // Las carpetas del camino llevan a su sitio en el árbol de archivos
-                        <button
-                          type="button"
-                          className="breadcrumb-folder"
-                          onClick={() => revealFolder(arr.slice(0, i + 1).join('/'))}
-                        >
-                          {part}
-                        </button>
-                      ) : (
-                        part
-                      )}
-                      {i < arr.length - 1 && <span className="breadcrumb-sep"> / </span>}
-                    </span>
-                  ))}
-              </div>
-              <div className="breadcrumb-actions">
-                {editToggle}
-                <NoteMenu />
-              </div>
-            </div>
-          )}
+          <Tabs onQuickOpen={mobile ? () => setQuickOpen(true) : undefined} />
           <div className="editor-wrapper">
             {loading ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>

@@ -64,11 +64,6 @@ export const en: Messages = {
   'tabs.closeUnsavedMessage': 'This tab has unsaved changes. They will be lost if you close it.',
   'tabs.closeWithoutSaving': 'Close without saving',
   'tabs.saveAndClose': 'Save and close',
-  'workspace.title': 'Workspaces',
-  'workspace.search': 'Search workspaces…',
-  'workspace.empty': 'Save a workspace in the Obsidian app and sync it to see it here.',
-  'workspace.loadError': 'Could not load Obsidian workspaces.',
-  'workspace.unsaved': 'Resolve unsaved edits before switching workspaces.',
   'daily.open': "Open today's daily note",
   'daily.openError': 'Could not open the daily note: {error}',
   'daily.templateMissing': 'Template "{template}" was not found. Check its path in Obsidian and sync the template.',
@@ -322,8 +317,6 @@ export const en: Messages = {
   'settings.quickFont': 'Quick font size adjustment',
   'settings.quickFont.desc':
     'Adjust the font size with Ctrl + mouse wheel, or with the trackpad pinch-to-zoom gesture.',
-  'settings.tabHeader': 'Show tab title bar',
-  'settings.tabHeader.desc': 'Show the header at the top of every tab.',
   'settings.ribbon': 'Show ribbon',
   'settings.ribbon.desc':
     'Shows a vertical toolbar on the side of the window. When hidden, its buttons move to the bottom of the sidebar.',

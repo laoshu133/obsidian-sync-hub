@@ -43,8 +43,6 @@ export interface PrefsSlice {
   setAutoPairMarkdown: (enabled: boolean) => void;
   readableLineLength: boolean;
   setReadableLineLength: (enabled: boolean) => void;
-  showTabHeader: boolean;
-  setShowTabHeader: (show: boolean) => void;
   showRibbon: boolean;
   setShowRibbon: (show: boolean) => void;
   pdfViewer: boolean;
@@ -67,7 +65,6 @@ const KEYS = {
   autoPairBrackets: synced('autoPairBrackets'),
   autoPairMarkdown: synced('autoPairMarkdown'),
   readableLine: synced('readableLineLength'),
-  tabHeader: synced('showTabHeader'),
   ribbon: synced('showRibbon'),
   // Abrir los PDF con el visor nativo del navegador en vez de ofrecer descargarlos
   pdfViewer: synced('pdfViewer'),
@@ -141,7 +138,6 @@ const readPrefs = () => ({
   autoPairBrackets: readBool(KEYS.autoPairBrackets, true),
   autoPairMarkdown: readBool(KEYS.autoPairMarkdown, true),
   readableLineLength: readBool(KEYS.readableLine, true),
-  showTabHeader: readBool(KEYS.tabHeader, true),
   showRibbon: readBool(KEYS.ribbon, true),
   pdfViewer: readBool(KEYS.pdfViewer, false),
 });
@@ -219,7 +215,6 @@ export const createPrefsSlice: StateCreator<AppStore, [], [], PrefsSlice> = (set
       applyReadableLineLength(enabled);
       set({ readableLineLength: enabled });
     },
-    setShowTabHeader: boolPref('showTabHeader', KEYS.tabHeader),
     setShowRibbon: boolPref('showRibbon', KEYS.ribbon),
     setPdfViewer: boolPref('pdfViewer', KEYS.pdfViewer),
   };

@@ -8,7 +8,6 @@ import { applyTemplate, templateFiles, type NotesConfig } from '@/lib/web/note-t
 import { insertIntoNote } from './Editor';
 import { QuickOpenDialog } from './FileDialogs';
 import { readNoteTools } from '@/lib/web/obsidian-config';
-import Workspaces from './Workspaces';
 import { getLang, t, useT } from '../i18n';
 import { notify } from '../toast';
 import { isNote, noteTitle } from '../paths';
@@ -110,7 +109,6 @@ export default function VaultTools({ vaultId, vaultName }: { vaultId?: string; v
   return (
     <header className={styles.toolbar}>
       <h1 title={vaultName}>{vaultName}</h1>
-      {vaultId && <Workspaces />}
       {dialog}
     </header>
   );

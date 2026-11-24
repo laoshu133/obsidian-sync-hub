@@ -64,11 +64,6 @@ export const ca: Messages = {
   'tabs.closeUnsavedMessage': 'Aquesta pestanya té canvis sense desar. Es perdran si la tanques.',
   'tabs.closeWithoutSaving': 'Tanca sense desar',
   'tabs.saveAndClose': 'Desa i tanca',
-  'workspace.title': 'Espais de treball',
-  'workspace.search': 'Cerca espais de treball…',
-  'workspace.empty': 'Desa un espai de treball a l’aplicació Obsidian i sincronitza’l per veure’l aquí.',
-  'workspace.loadError': 'No s’han pogut carregar els espais de treball d’Obsidian.',
-  'workspace.unsaved': 'Resol els canvis pendents abans de canviar d’espai de treball.',
   'daily.open': "Obre la nota diària d'avui",
   'daily.openError': "No s'ha pogut obrir la nota diària: {error}",
   'daily.templateMissing': 'No s’ha trobat la plantilla "{template}". Revisa el camí a Obsidian i sincronitza la plantilla.',
@@ -325,8 +320,6 @@ export const ca: Messages = {
   'settings.quickFont': 'Ajust ràpid de la mida de la lletra',
   'settings.quickFont.desc':
     'Ajusta la mida de la lletra amb Ctrl + roda del ratolí, o amb el gest de pessigar i ampliar del ratolí tàctil.',
-  'settings.tabHeader': 'Mostra la barra de títol de la pestanya',
-  'settings.tabHeader.desc': "Mostra l'encapçalament a la part superior de totes les pestanyes.",
   'settings.ribbon': 'Mostra el menú de cinta',
   'settings.ribbon.desc':
     "Mostra una barra d'eines vertical al costat de la finestra. Si s'amaga, els seus botons passen al peu de la barra lateral.",

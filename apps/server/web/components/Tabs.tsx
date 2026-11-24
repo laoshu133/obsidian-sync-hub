@@ -1,10 +1,12 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
 import { useT } from '../i18n';
-import { IconClose, IconPlus } from './Icons';
+import { isNote } from '../paths';
+import { IconBook, IconClose, IconEdit, IconPlus, IconSearch } from './Icons';
 import { flushPendingSave } from './Editor';
 import { createUntitledNote } from './fileActions';
+import NoteMenu from './NoteMenu';
 
 function CloseUnsavedDialog({ path, onClose, onRemove }: { path: string; onClose: () => void; onRemove: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -47,14 +49,22 @@ function CloseUnsavedDialog({ path, onClose, onRemove }: { path: string; onClose
   );
 }
 
-export default function Tabs() {
+export default function Tabs({ onQuickOpen }: { onQuickOpen?: () => void }) {
   const tabs = useStore((s) => s.tabs);
   const activeTab = useStore((s) => s.activeTab);
   const setActiveTab = useStore((s) => s.setActiveTab);
   const removeTab = useStore((s) => s.removeTab);
+  const editMode = useStore((s) => s.editMode);
+  const setEditMode = useStore((s) => s.setEditMode);
   const t = useT();
   const [pathToClose, setPathToClose] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const modeLabel = t(editMode ? 'note.toReading' : 'note.toEditing');
+
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
 
   const closeTab = (path: string, isDirty?: boolean) => {
     if (isDirty) setPathToClose(path);
@@ -107,6 +117,7 @@ export default function Tabs() {
             key={tab.path}
             className={`tab ${activeTab === tab.path ? 'active' : ''}`}
             role="tab"
+            title={tab.path}
             aria-selected={activeTab === tab.path}
             tabIndex={activeTab === tab.path || (!activeTab && index === 0) ? 0 : -1}
             onClick={() => setActiveTab(tab.path)}
@@ -140,6 +151,21 @@ export default function Tabs() {
       >
         <IconPlus size={16} />
       </button>
+      <div className="tab-actions">
+        {onQuickOpen && (
+          <button type="button" className="icon-btn" title={t('quickOpen.title')}
+            aria-label={t('quickOpen.title')} onClick={onQuickOpen}>
+            <IconSearch />
+          </button>
+        )}
+        {activeTab && isNote(activeTab) && (
+          <button type="button" className="icon-btn" title={modeLabel} aria-label={modeLabel}
+            onClick={() => setEditMode(!editMode)}>
+            {editMode ? <IconBook /> : <IconEdit />}
+          </button>
+        )}
+        {activeTab && <NoteMenu key={activeTab} />}
+      </div>
       {pathToClose && (
         <CloseUnsavedDialog
           path={pathToClose}

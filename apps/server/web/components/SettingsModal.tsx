@@ -228,8 +228,6 @@ function AppearanceSection() {
   const setTheme = useStore((s) => s.setTheme);
   const fontSize = useStore((s) => s.fontSize);
   const setFontSize = useStore((s) => s.setFontSize);
-  const showTabHeader = useStore((s) => s.showTabHeader);
-  const setShowTabHeader = useStore((s) => s.setShowTabHeader);
   const showRibbon = useStore((s) => s.showRibbon);
   const setShowRibbon = useStore((s) => s.setShowRibbon);
   const quickFontSize = useStore((s) => s.quickFontSize);
@@ -264,16 +262,6 @@ function AppearanceSection() {
             <option value="light">{t('settings.theme.light')}</option>
             <option value="system">{t('settings.theme.system')}</option>
           </select>
-        </div>
-        <div className="setting-item">
-          <div className="setting-info">
-            <div className="setting-name">{t('settings.tabHeader')}</div>
-            <div className="setting-desc">{t('settings.tabHeader.desc')}</div>
-          </div>
-          <label className="setting-toggle">
-            <input type="checkbox" checked={showTabHeader} onChange={(e) => setShowTabHeader(e.target.checked)} />
-            <span />
-          </label>
         </div>
         <div className="setting-item">
           <div className="setting-info">

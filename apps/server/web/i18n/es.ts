@@ -63,11 +63,6 @@ export const es = {
   'tabs.closeUnsavedMessage': 'Esta pestaña tiene cambios sin guardar. Se perderán si la cierras.',
   'tabs.closeWithoutSaving': 'Cerrar sin guardar',
   'tabs.saveAndClose': 'Guardar y cerrar',
-  'workspace.title': 'Espacios de trabajo',
-  'workspace.search': 'Buscar espacios de trabajo…',
-  'workspace.empty': 'Guarda un espacio de trabajo en Obsidian y sincronízalo para verlo aquí.',
-  'workspace.loadError': 'No se pudieron cargar los espacios de trabajo de Obsidian.',
-  'workspace.unsaved': 'Resuelve los cambios pendientes antes de cambiar de espacio de trabajo.',
   'daily.open': 'Abrir la nota diaria de hoy',
   'daily.openError': 'No se pudo abrir la nota diaria: {error}',
   'daily.templateMissing': 'No se encontró la plantilla "{template}". Revisa la ruta en Obsidian y sincroniza la plantilla.',
@@ -322,8 +317,6 @@ export const es = {
   'settings.quickFont': 'Ajuste rápido del tamaño de fuente',
   'settings.quickFont.desc':
     'Ajuste el tamaño de la fuente usando Ctrl + Rueda del ratón, o usando el gesto de pellizcar y acercar del trackpad.',
-  'settings.tabHeader': 'Mostrar la barra de título de pestaña',
-  'settings.tabHeader.desc': 'Mostrar el encabezado en la parte superior de todas las pestañas.',
   'settings.ribbon': 'Mostrar menú de cinta',
   'settings.ribbon.desc':
     'Muestra una barra de herramientas vertical en el costado de la ventana. Si se oculta, sus botones pasan al pie de la barra lateral.',
