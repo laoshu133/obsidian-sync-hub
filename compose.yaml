@@ -23,7 +23,7 @@ services:
       LEGACY_ADMIN_USERNAME: ${LEGACY_ADMIN_USERNAME:-}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
     ports:
-      - "${PORT:-3000}:3000"
+      - "${PORT_BIND_ADDRESS:-0.0.0.0}:${PORT:-3000}:3000"
     restart: unless-stopped
 
 volumes:
