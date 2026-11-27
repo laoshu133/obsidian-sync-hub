@@ -7,6 +7,7 @@ import { loadAccountVaults } from "@/lib/account-vaults";
 import surface from "@/components/surface.module.css";
 import { EditKeyScope } from "./edit-key-scope";
 import { CreateKeyForm } from "./create-key-form";
+import { AgentSetup } from "./agent-setup";
 import styles from "./keys.module.css";
 
 const formatDate = (date: Date) => date.toISOString().slice(0, 10);
@@ -34,11 +35,12 @@ export default async function KeysPage() {
       <section id="connect-obsidian" className={surface.panel}>
         <h2>Connect Obsidian</h2>
         <ol className={surface.guide}>
-          <li>Install and enable the Obsidian Sync Hub plugin in the local vault.</li>
+          <li><a className={surface.inlineLink} href="/downloads/obsidian-sync-hub/setup.md">Download and install the Obsidian Sync Hub plugin</a> in the local vault.</li>
           <li>Select the vaults this device can access, then generate and copy its key.</li>
           <li>In the plugin, enter this server’s base URL and the device key. Select a vault and choose <strong>Apply connection</strong>.</li>
           <li>Use <strong>Open sync log</strong> to check synchronization.</li>
         </ol>
+        <AgentSetup />
       </section>
       <section className={surface.panel}>
         <h2>Device keys</h2>

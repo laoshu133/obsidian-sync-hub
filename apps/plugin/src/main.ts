@@ -82,6 +82,9 @@ export default class SyncHubPlugin extends Plugin {
     this.statusBar = this.addStatusBarItem();
     this.statusBar.setText("Sync Hub: idle");
     this.addCommand({ id: "sync-now", name: "Sync now", callback: () => void this.sync(true) });
+    this.addCommand({ id: "apply-connection-file", name: "Apply connection from file", callback: () => {
+      void this.applyConnectionFile().catch((error) => this.report("Could not apply connection file", error));
+    } });
     this.registerView(SYNC_LOG_VIEW, (leaf) => new SyncLogView(leaf, this.log));
     this.addCommand({ id: "open-sync-log", name: "Open sync log", callback: () => {
       void this.openSyncLog().catch((error) => this.report("Could not open sync log", error));
@@ -487,7 +490,34 @@ export default class SyncHubPlugin extends Plugin {
     await this.persistState(this.store?.snapshot() ?? {});
   }
 
-  async applyConnection(connection: Connection, remoteCursor: number, owner?: string) {
+  private async applyConnectionFile() {
+    const path = `${this.app.vault.configDir}/plugins/${this.manifest.id}/connection.json`;
+    const adapter = this.app.vault.adapter;
+    if (!await adapter.exists(path)) throw new Error("connection.json is missing from the plugin directory.");
+    let input: unknown;
+    try {
+      input = JSON.parse(await adapter.read(path));
+    } catch {
+      throw new Error("Read a valid connection.json in the plugin directory.");
+    }
+    if (typeof input !== "object" || input === null || !("serverUrl" in input) || typeof input.serverUrl !== "string" ||
+      !("apiKey" in input) || typeof input.apiKey !== "string" || !input.apiKey.trim() ||
+      !("vaultId" in input) || typeof input.vaultId !== "string") {
+      throw new Error("connection.json needs serverUrl, apiKey, and vaultId.");
+    }
+    const { serverUrl: url, apiKey: key, vaultId } = input;
+    const serverUrl = normalizeServerUrl(url);
+    const apiKey = key.trim();
+    const vault = (await listRemoteVaults(serverUrl, apiKey))?.find((item) => item.id === vaultId);
+    if (!vault) throw new Error("The selected vault is unavailable to this API key.");
+    const applied = await this.applyConnection({ serverUrl, apiKey, vaultName: vault.name, vaultId: vault.id },
+      vault.cursor, vault.owner, vault.cursor ? "keep-both" : "continue");
+    if (!applied) throw new Error("Another connection change is in progress. Try again in a moment.");
+    await adapter.remove(path);
+    this.log.write("info", `Connected to ${vault.owner}/${vault.name}.`);
+  }
+
+  async applyConnection(connection: Connection, remoteCursor: number, owner?: string, initialStrategy?: MergeStrategy | "continue") {
     if (this.switchingConnection) return false;
     this.switchingConnection = true;
     const previousSettings = this.settings;
@@ -517,7 +547,7 @@ export default class SyncHubPlugin extends Plugin {
         throw new Error("Local changes are being saved. Try applying the connection again in a moment.");
       }
       const fileCount = this.app.vault.getFiles().filter((file) => this.isSyncable(file.path)).length;
-      const choice = fileCount ? await this.chooseConnectionStrategy(connection.vaultName, fileCount, remoteCursor) : "continue";
+      const choice = fileCount ? initialStrategy ?? await this.chooseConnectionStrategy(connection.vaultName, fileCount, remoteCursor) : "continue";
       if (!choice) return false;
 
       previousState = this.store?.snapshot() ?? {};

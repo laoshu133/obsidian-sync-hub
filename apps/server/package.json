@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/scope-css.mjs && NEXT_DISABLE_TURBOPACK=1 node esbuild.node.mjs && node --env-file-if-exists=.env.local server.mjs",
-    "build": "node scripts/scope-css.mjs && node esbuild.node.mjs && next build --webpack",
+    "dev": "pnpm build:plugin-downloads && node scripts/scope-css.mjs && NEXT_DISABLE_TURBOPACK=1 node esbuild.node.mjs && node --env-file-if-exists=.env.local server.mjs",
+    "build": "pnpm build:plugin-downloads && node scripts/scope-css.mjs && node esbuild.node.mjs && next build --webpack",
+    "build:plugin-downloads": "pnpm --filter @sync-hub/plugin build && node scripts/publish-plugin.mjs",
     "start": "node scripts/scope-css.mjs && node esbuild.node.mjs && NODE_ENV=production node server.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

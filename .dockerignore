@@ -3,6 +3,11 @@
 **/.next
 **/dist
 apps/plugin/main.js
+apps/plugin/data.json
+apps/plugin/connection.json
 .env
 **/*.tsbuildinfo
 apps/server/web/styles/obsidian.scoped.css
+apps/server/public/downloads/obsidian-sync-hub/main.js
+apps/server/public/downloads/obsidian-sync-hub/manifest.json
+apps/server/public/downloads/obsidian-sync-hub/styles.css

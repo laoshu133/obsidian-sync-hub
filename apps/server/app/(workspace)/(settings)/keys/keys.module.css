@@ -101,3 +101,25 @@
 .editScope form {
   margin-top: 12px;
 }
+
+.agentSetup {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.agentSetup h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.agentSetup button {
+  margin: 8px 8px 0 0;
+}
+
+.agentPrompt {
+  width: 100%;
+  min-height: 7em;
+  margin-top: 8px;
+}
