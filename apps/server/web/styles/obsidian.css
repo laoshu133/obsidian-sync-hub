@@ -1374,7 +1374,7 @@ button.note-info-item {
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  margin: 0 12px 4px;
+  margin: 8px 12px 4px;
   padding: 4px 6px;
   background-color: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
@@ -2838,7 +2838,7 @@ button.note-info-item {
   .editor-toolbar {
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 0 4px;
+    margin-inline: 0;
     border-radius: 0;
     border-width: 0 0 1px;
     scrollbar-width: none;
