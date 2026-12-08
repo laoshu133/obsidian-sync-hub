@@ -28,6 +28,7 @@ export interface ExchangeRequest {
   cursor: number;
   cursorEventId?: string;
   expectEmpty?: boolean;
+  realtimeConnected?: boolean;
   events: SyncEvent[];
 }
 
