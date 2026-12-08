@@ -41,6 +41,11 @@ export class RemoteVaultContents {
   snapshot(path: string) {
     return this.documents.snapshot(path);
   }
+
+  clear() {
+    this.documents.clear();
+    this.active.clear();
+  }
 }
 
 export function conflictCopyPath(path: string, hash: string, index: number) {

@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { TFile, type App, type PluginManifest } from "obsidian";
 import { VaultDocuments } from "@sync-hub/core/plugin";
-import type { StoredSyncEvent } from "@sync-hub/protocol";
+import { hashContent, type StoredSyncEvent, type SyncEvent } from "@sync-hub/protocol";
+import { DocumentCheckpoints } from "./document-checkpoints";
 import SyncHubPlugin from "./main";
 
 function fixture() {
@@ -18,6 +19,9 @@ function fixture() {
     captureText(path: string, content: string): Promise<boolean>;
     applyRemote(event: StoredSyncEvent): Promise<void>;
     documents: VaultDocuments;
+    checkpoints: DocumentCheckpoints;
+    loadState(state: Record<string, string>): Promise<void>;
+    outbox: { pending(): SyncEvent[] };
     uploadBlob: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;
     realtime: { isConnected: boolean };
@@ -122,4 +126,74 @@ it("sends realtime status and keeps idle polls write-free while WS is connected"
   exchange.json.cursorEventId = "new";
   await plugin.sync();
   expect(prepare.saveData).toHaveBeenCalledOnce();
+});
+
+it("only loads snapshots needed for outbox recovery or document access and merges after eviction", async () => {
+  vi.useFakeTimers();
+  const { prepare } = fixture();
+  const recoveredPath = "pending.md";
+  const notePath = "target.md";
+  const original = new VaultDocuments();
+  original.observe(notePath, "base");
+  original.observe(recoveredPath, "queued");
+  const pending = original.exportEvent({
+    eventId: "pending", deviceId: "device", sequence: 1, path: recoveredPath, operation: "upsert", initialize: true,
+  })!;
+  const base = original.snapshot(notePath)!;
+  const encode = new TextEncoder();
+  const files = new Map<string, string>();
+  for (const path of [notePath, recoveredPath]) {
+    const key = await hashContent(encode.encode(path));
+    files.set(`.obsidian/plugins/test/documents/test-binding/${key}.loro`, JSON.stringify({ path, snapshot: original.snapshot(path) }));
+  }
+  original.clear();
+  const list = vi.fn();
+  const read = vi.fn(async (path: string) => files.get(path)!);
+  const process = async (path: string, fn: (value: string) => string) => {
+    const value = fn(files.get(path)!);
+    files.set(path, value);
+    return value;
+  };
+  const note = file(notePath, 100, 4);
+  const modify = vi.fn(async (_file: TFile, _text: string) => {});
+  prepare.app = {
+    vault: { configDir: ".obsidian", adapter: { exists: async (path: string) => files.has(path), list, read, process },
+      getAbstractFileByPath: () => note, modify },
+    workspace: { getLeavesOfType: () => [] },
+  };
+  Object.assign(prepare, { manifest: { id: "test" }, documentStoreId: "test-binding", saveData: vi.fn(async () => {}) });
+
+  await prepare.loadState({ outbox: "[]" });
+  expect(list).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(prepare.documents.has(notePath)).toBe(false);
+
+  await prepare.loadState({ outbox: JSON.stringify([pending]) });
+  expect(read).toHaveBeenCalledOnce();
+  expect(prepare.documents.text(recoveredPath)).toBe("queued");
+  expect(prepare.documents.has(notePath)).toBe(false);
+
+  await expect(prepare.captureText(notePath, "base local")).resolves.toBe(true);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(prepare.outbox.pending().find((event) => event.path === notePath)?.initialize).toBe(false);
+  await prepare.checkpoints.flush();
+  for (let i = 0; i < 128; i++) {
+    const path = `filler-${i}.md`;
+    prepare.documents.restoreSnapshot(path, base);
+  }
+  // A capture of the final cached document triggers trimming without modifying it.
+  await expect(prepare.captureText("filler-127.md", "base")).resolves.toBe(true);
+  expect(prepare.documents.has(notePath)).toBe(false);
+  expect(prepare.documents.has(recoveredPath)).toBe(true);
+
+  const replica = new VaultDocuments();
+  replica.restoreSnapshot(notePath, base);
+  replica.observe(notePath, "remote base");
+  const remote = replica.exportEvent({ eventId: "remote", deviceId: "remote", sequence: 1, path: notePath, operation: "upsert" })!;
+  await prepare.applyRemote({ ...remote, cursor: 1, createdAt: "" });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(modify).toHaveBeenCalledExactlyOnceWith(note, "remote base local");
+  await prepare.checkpoints.flush();
+  replica.clear();
+  prepare.documents.clear();
 });

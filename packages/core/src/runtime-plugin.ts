@@ -1,1 +1,28 @@
-export { LoroDoc, VersionVector } from "loro-crdt/base64";
+import { initSync } from "loro-crdt/web";
+export { LoroDoc, VersionVector } from "loro-crdt/web";
+
+declare const LORO_WASM_GZIP_BASE64: string;
+let ready: Promise<void> | undefined;
+
+async function initializeLoro() {
+  const base64 = atob(LORO_WASM_GZIP_BASE64);
+  const compressed = new Uint8Array(base64.length);
+  for (let index = 0; index < base64.length; index++) compressed[index] = base64.charCodeAt(index);
+  if (typeof DecompressionStream === "function") {
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    initSync({ module: await new Response(stream).arrayBuffer() });
+  } else if (typeof require === "function") {
+    // Only load the Node builtin when the host needs the desktop fallback.
+    const { gunzipSync } = require("zlib") as typeof import("node:zlib");
+    initSync({ module: gunzipSync(compressed) });
+  } else {
+    throw new Error("This Obsidian WebView does not support gzip decompression.");
+  }
+}
+
+export function ensureLoroReady() {
+  return ready ??= initializeLoro().catch((error) => {
+    ready = undefined;
+    throw error;
+  });
+}

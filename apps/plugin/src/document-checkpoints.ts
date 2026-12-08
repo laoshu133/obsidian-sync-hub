@@ -1,7 +1,7 @@
 import { hashContent } from "@sync-hub/protocol";
 import type { DataAdapter } from "obsidian";
 
-type SnapshotAdapter = Pick<DataAdapter, "exists" | "list" | "mkdir" | "process" | "read" | "remove" | "rename" | "write">;
+type SnapshotAdapter = Pick<DataAdapter, "exists" | "mkdir" | "process" | "read" | "remove" | "rename" | "write">;
 
 const LEGACY_PREFIX = "document:";
 
@@ -20,14 +20,14 @@ export class SnapshotFiles {
     return true;
   }
 
-  async restore(restoreSnapshot: (path: string, snapshot: string) => void) {
-    if (!await this.adapter.exists(this.directory)) return;
-    for (const file of (await this.adapter.list(this.directory)).files) {
-      if (!/\/[0-9a-f]{64}\.loro$/.test(file)) continue;
-      const { path, snapshot } = JSON.parse(await this.adapter.read(file));
-      if (typeof path !== "string" || typeof snapshot !== "string") throw new Error(`Invalid document snapshot: ${file}`);
-      restoreSnapshot(path, snapshot);
+  async read(path: string): Promise<string | undefined> {
+    const file = await this.file(path);
+    if (!await this.adapter.exists(file)) return;
+    const stored = JSON.parse(await this.adapter.read(file));
+    if (stored?.path !== path || typeof stored.snapshot !== "string" || !stored.snapshot) {
+      throw new Error(`Invalid document snapshot: ${file}`);
     }
+    return stored.snapshot;
   }
 
   async write(path: string, snapshot: string) {
@@ -57,6 +57,7 @@ export class SnapshotFiles {
 
 export class DocumentCheckpoints {
   private readonly dirty = new Map<string, boolean>();
+  private readonly flushing = new Map<string, boolean>();
   private timer?: ReturnType<typeof setTimeout>;
   private writing = Promise.resolve();
 
@@ -64,7 +65,19 @@ export class DocumentCheckpoints {
     private readonly files: SnapshotFiles,
     private readonly snapshot: (path: string) => string | undefined,
     private readonly report: (error: unknown) => void,
+    private readonly onFlush?: () => void,
   ) {}
+
+  isDirty(path: string): boolean {
+    return this.dirty.has(path) || this.flushing.has(path);
+  }
+
+  async read(path: string) {
+    const removed = () => (this.dirty.get(path) ?? this.flushing.get(path)) === false;
+    if (removed()) return;
+    const snapshot = await this.files.read(path);
+    if (!removed()) return snapshot;
+  }
 
   mark(path: string) {
     this.dirty.set(path, true);
@@ -83,21 +96,26 @@ export class DocumentCheckpoints {
     const writing = this.writing.catch(() => undefined).then(async () => {
       // Write destination snapshots before removing the source of a rename.
       const batch = [...this.dirty].sort((a, b) => Number(b[1]) - Number(a[1]));
+      for (const [path, write] of batch) this.flushing.set(path, write);
       this.dirty.clear();
-      for (const [index, [path, write]] of batch.entries()) {
-        try {
+      try {
+        for (const [path, write] of batch) {
           if (write) {
             const snapshot = this.snapshot(path);
             if (snapshot) await this.files.write(path, snapshot);
           } else {
             await this.files.remove(path);
           }
-        } catch (error) {
-          for (const [remaining, pending] of batch.slice(index)) {
-            if (!this.dirty.has(remaining)) this.dirty.set(remaining, pending);
-          }
-          throw error;
+          this.flushing.delete(path);
         }
+      } catch (error) {
+        for (const [path, write] of this.flushing) {
+          if (!this.dirty.has(path)) this.dirty.set(path, write);
+        }
+        throw error;
+      } finally {
+        this.flushing.clear();
+        if (batch.length) this.onFlush?.();
       }
     });
     this.writing = writing;

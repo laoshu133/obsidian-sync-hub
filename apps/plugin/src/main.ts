@@ -1,4 +1,4 @@
-import { Outbox, VaultDocuments, readDocumentText, type OutboxStorage } from "@sync-hub/core/plugin";
+import { ensureLoroReady, Outbox, VaultDocuments, readDocumentText, type OutboxStorage } from "@sync-hub/core/plugin";
 import { hashContent, IgnoreRules, isTextPath, normalizeName, normalizeVaultPath, type ExchangeResponse, type StoredSyncEvent, type SyncEvent } from "@sync-hub/protocol";
 import { type ButtonComponent, MarkdownView, Modal, Notice, Platform, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App } from "obsidian";
 import { RealtimeConnection } from "./realtime";
@@ -44,6 +44,7 @@ class PluginDataStore implements OutboxStorage {
 
 const RECONCILE_INTERVAL = 5 * 60_000;
 const CONFIG_SCAN_INTERVAL = 60_000;
+const DOCUMENT_CACHE_CAPACITY = 128;
 type FileStats = Pick<TFile["stat"], "mtime" | "size">;
 
 function sameStats(a: FileStats | undefined, b: FileStats) {
@@ -53,7 +54,8 @@ function sameStats(a: FileStats | undefined, b: FileStats) {
 export default class SyncHubPlugin extends Plugin {
   settings: Settings = DEFAULT_SETTINGS;
   private readonly log = new SyncLog();
-  private documents = new VaultDocuments();
+  private documents = new VaultDocuments(DOCUMENT_CACHE_CAPACITY);
+  private readonly pinnedDocuments = new Map<string, number>();
   private outbox?: Outbox;
   private store?: PluginDataStore;
   private checkpoints?: DocumentCheckpoints;
@@ -89,6 +91,7 @@ export default class SyncHubPlugin extends Plugin {
   private configSyncFailed = false;
 
   async onload() {
+    await ensureLoroReady();
     const saved = await this.loadData() as (Partial<SavedBinding> & { previousBindings?: SavedBinding[] }) | null;
     this.settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
     this.previousBindings = saved?.previousBindings ?? [];
@@ -174,31 +177,63 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private async loadState(state: Record<string, string>) {
-    const documents = new VaultDocuments();
+    this.documents.clear();
+    const documents = new VaultDocuments(DOCUMENT_CACHE_CAPACITY);
     const files = this.snapshotFiles(this.documentStoreId);
-    await files.restore((path, snapshot) => documents.restoreSnapshot(path, snapshot));
     this.documents = documents;
     this.checkpoints = new DocumentCheckpoints(files, (path) => documents.snapshot(path),
-      (error) => this.report("Could not save document snapshots", error));
+      (error) => this.report("Could not save document snapshots", error),
+      () => this.evictDocuments());
     this.nextConfigScan = 0;
     this.awaitingInitialization.clear();
     this.store = new PluginDataStore((value) => this.persistState(value), state);
     this.outbox = new Outbox(this.store);
     await this.outbox.restore();
     for (const event of this.outbox.pending(Number.MAX_SAFE_INTEGER)) {
-      if (event.operation === "rename" && event.oldPath && documents.has(event.oldPath) && !documents.has(event.path)) {
-        documents.move(event.oldPath, event.path);
-        this.checkpoints.move(event.oldPath, event.path);
+      if (event.operation === "rename" && event.oldPath) {
+        const oldPath = event.oldPath;
+        await this.withDocuments([oldPath, event.path], () => {
+          if (!documents.has(oldPath) || documents.has(event.path)) return;
+          documents.move(oldPath, event.path);
+          this.checkpoints?.move(oldPath, event.path);
+        });
+      } else if (event.kind === "text" && event.payload) {
+        const payload = event.payload;
+        if (event.initialize) this.awaitingInitialization.add(event.path);
+        await this.withDocuments([event.path], () => {
+          if (event.initialize && documents.has(event.path)) return;
+          // The outbox can survive a shutdown before the debounced checkpoint.
+          documents.import(event.path, payload);
+          this.checkpoints?.mark(event.path);
+        });
       }
-      if (event.kind !== "text" || !event.payload) continue;
-      if (event.initialize) {
-        this.awaitingInitialization.add(event.path);
-        if (documents.has(event.path)) continue;
-      }
-      // The outbox can survive a shutdown before the debounced checkpoint.
-      documents.import(event.path, event.payload);
-      this.checkpoints.mark(event.path);
     }
+  }
+
+  private async ensureDocument(path: string) {
+    if (this.documents.has(path)) return;
+    const snapshot = await this.checkpoints?.read(path);
+    if (snapshot && !this.documents.has(path)) this.documents.restoreSnapshot(path, snapshot);
+  }
+
+  private async withDocuments<T>(paths: readonly string[], work: () => T | Promise<T>): Promise<T> {
+    for (const path of paths) this.pinnedDocuments.set(path, (this.pinnedDocuments.get(path) ?? 0) + 1);
+    try {
+      for (const path of paths) await this.ensureDocument(path);
+      return await work();
+    } finally {
+      for (const path of paths) {
+        const count = this.pinnedDocuments.get(path)!;
+        if (count === 1) this.pinnedDocuments.delete(path);
+        else this.pinnedDocuments.set(path, count - 1);
+      }
+      this.evictDocuments();
+    }
+  }
+
+  private evictDocuments() {
+    this.documents.evict((path) => this.pinnedDocuments.has(path) || this.awaitingInitialization.has(path) ||
+      this.checkpoints?.isDirty(path) === true);
   }
 
   private vaultSelector(): string {
@@ -245,6 +280,7 @@ export default class SyncHubPlugin extends Plugin {
       }
       await Promise.allSettled(this.fileChains.values());
       await this.checkpoints?.flush();
+      this.documents.clear();
     } catch (error) {
       this.report("Could not flush plugin state", error);
     }
@@ -309,9 +345,11 @@ export default class SyncHubPlugin extends Plugin {
   private async captureText(path: string, content: string) {
     try {
       const normalized = normalizeVaultPath(path);
-      const initialize = !this.documents.has(normalized);
-      this.documents.observe(normalized, content);
-      if (!this.awaitingInitialization.has(normalized)) await this.enqueueDocument(normalized, initialize);
+      await this.withDocuments([normalized], async () => {
+        const initialize = !this.documents.has(normalized);
+        this.documents.observe(normalized, content);
+        if (!this.awaitingInitialization.has(normalized)) await this.enqueueDocument(normalized, initialize);
+      });
       this.observed.set(normalized, content);
       return true;
     } catch (error) {
@@ -355,14 +393,16 @@ export default class SyncHubPlugin extends Plugin {
     const content = this.pendingWrites.get(oldPath);
     this.pendingWrites.delete(oldPath);
     if (!this.isSyncable(path) || this.isConfigPath(oldPath)) return;
-    await this.outbox?.enqueue({ eventId: crypto.randomUUID(), deviceId: this.settings.deviceId,
-      sequence: ++this.settings.sequence, operation: "rename", path, oldPath });
-    this.documents.move(oldPath, path);
-    this.checkpoints?.move(oldPath, path);
-    if (content !== undefined) {
-      this.pendingWrites.set(path, content);
-      await this.captureText(path, content);
-    }
+    await this.withDocuments([oldPath, path], async () => {
+      await this.outbox?.enqueue({ eventId: crypto.randomUUID(), deviceId: this.settings.deviceId,
+        sequence: ++this.settings.sequence, operation: "rename", path, oldPath });
+      this.documents.move(oldPath, path);
+      this.checkpoints?.move(oldPath, path);
+      if (content !== undefined) {
+        this.pendingWrites.set(path, content);
+        await this.captureText(path, content);
+      }
+    });
     this.scheduleSync(0);
     if (normalizeVaultPath(file.path) === path) await this.captureFile(file);
   }
@@ -464,11 +504,14 @@ export default class SyncHubPlugin extends Plugin {
         for (const event of result.events) {
           const initial = pendingInitializations.get(event.eventId);
           if (initial && event.payload) {
-            const local = this.pendingWrites.get(event.path) ?? await this.readLocal(event.path) ?? this.documents.text(event.path);
-            this.documents.rebase(event.path, event.payload, local);
-            this.awaitingInitialization.delete(event.path);
-            this.checkpoints?.mark(event.path);
-            if (!await this.captureText(event.path, local)) throw new Error(`Could not checkpoint initialization of ${event.path}`);
+            const payload = event.payload;
+            await this.withDocuments([event.path], async () => {
+              const local = this.pendingWrites.get(event.path) ?? await this.readLocal(event.path) ?? this.documents.text(event.path);
+              this.documents.rebase(event.path, payload, local);
+              this.awaitingInitialization.delete(event.path);
+              this.checkpoints?.mark(event.path);
+              if (!await this.captureText(event.path, local)) throw new Error(`Could not checkpoint initialization of ${event.path}`);
+            });
             confirmedInitializations.add(event.eventId);
           } else if (event.deviceId !== this.settings.deviceId) {
             await this.applyRemote(event);
@@ -537,11 +580,14 @@ export default class SyncHubPlugin extends Plugin {
       this.observedStats.delete(event.path);
       if (unchanged && previous !== undefined) this.rememberRemote(event.path, source, previous);
       const localEdit = this.pendingWrites.get(event.oldPath);
-      this.documents.move(event.oldPath, event.path);
-      this.checkpoints?.move(event.oldPath, event.path);
-      if (localEdit !== undefined && !await this.captureText(event.path, localEdit)) {
-        throw new Error("Could not capture the pending local edit after rename.");
-      }
+      const oldPath = event.oldPath;
+      await this.withDocuments([oldPath, event.path], async () => {
+        this.documents.move(oldPath, event.path);
+        this.checkpoints?.move(oldPath, event.path);
+        if (localEdit !== undefined && !await this.captureText(event.path, localEdit)) {
+          throw new Error("Could not capture the pending local edit after rename.");
+        }
+      });
       this.pendingWrites.delete(event.oldPath);
       return;
     }
@@ -564,13 +610,16 @@ export default class SyncHubPlugin extends Plugin {
         if (!await this.captureText(event.path, localEdit)) throw new Error("Could not capture the pending local edit.");
         this.pendingWrites.delete(event.path);
       }
-      this.documents.import(event.path, event.payload);
-      const content = this.documents.text(event.path);
+      const payload = event.payload;
+      const content = await this.withDocuments([event.path], () => {
+        this.documents.import(event.path, payload);
+        this.checkpoints?.mark(event.path);
+        return this.documents.text(event.path);
+      });
       let file = this.app.vault.getAbstractFileByPath(event.path);
       if (file instanceof TFile) await this.app.vault.modify(file, content);
       else if (!file) { await this.ensureParent(event.path); file = await this.app.vault.create(event.path, content); }
       this.rememberRemote(event.path, file, content);
-      this.checkpoints?.mark(event.path);
       for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
         const view = leaf.view;
         if (view instanceof MarkdownView && view.file?.path === event.path) {
@@ -826,6 +875,14 @@ export default class SyncHubPlugin extends Plugin {
 
   private async mergeInitialFiles(strategy: MergeStrategy) {
     const remote = new RemoteVaultContents();
+    try {
+      await this.applyInitialMerge(remote, strategy);
+    } finally {
+      remote.clear();
+    }
+  }
+
+  private async applyInitialMerge(remote: RemoteVaultContents, strategy: MergeStrategy) {
     let cursor = 0;
     let cursorEventId: string | undefined;
     let hasMore = true;
@@ -868,8 +925,10 @@ export default class SyncHubPlugin extends Plugin {
         if (identical || strategy === "local") {
           if (identical && sameStats({ mtime, size }, local.stat)) this.rememberRemote(path, local, text ? remote.text(path) : digest);
           if (snapshot) {
-            this.documents.import(path, snapshot);
-            this.checkpoints?.mark(path);
+            await this.withDocuments([path], () => {
+              this.documents.import(path, snapshot);
+              this.checkpoints?.mark(path);
+            });
           }
           continue;
         }

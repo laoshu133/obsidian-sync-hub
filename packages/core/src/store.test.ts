@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LoroDoc } from "loro-crdt";
 import { encodeBase64 } from "@sync-hub/protocol";
 import { VaultDocuments } from "./store";
@@ -49,5 +49,48 @@ describe("VaultDocuments", () => {
     expect(restored.text("note.md")).toBe("persisted");
     restored.observe("note.md", "persisted\noffline");
     expect(restored.exportEvent({ eventId: "two", deviceId: "a", sequence: 2, operation: "upsert", path: "note.md" })?.payload).toBeTruthy();
+  });
+
+  it("evicts the least recently accessed document and frees its WASM instance", () => {
+    const documents = new VaultDocuments(2);
+    documents.observe("a.md", "a");
+    const old = documents.observe("b.md", "b");
+    const free = vi.spyOn(old, "free");
+    documents.markSynchronized("a.md");
+    documents.markSynchronized("b.md");
+    expect(documents.text("a.md")).toBe("a");
+    documents.observe("c.md", "c");
+    documents.markSynchronized("c.md");
+    documents.evict(() => false);
+
+    expect(documents.has("b.md")).toBe(false);
+    expect(documents.has("a.md")).toBe(true);
+    expect(documents.has("c.md")).toBe(true);
+    expect(free).toHaveBeenCalledOnce();
+  });
+
+  it("keeps protected and unexported documents above capacity until they are safe to evict", () => {
+    const documents = new VaultDocuments(1);
+    const pending = documents.observe("pending.md", "not exported");
+    const pendingFree = vi.spyOn(pending, "free");
+    documents.observe("dirty.md", "checkpoint pending");
+    documents.markSynchronized("dirty.md");
+    documents.observe("initial.md", "awaiting initialization");
+    documents.markSynchronized("initial.md");
+    const protectedPaths = new Set(["dirty.md", "initial.md"]);
+    documents.evict((path) => protectedPaths.has(path));
+
+    expect(documents.has("pending.md")).toBe(true);
+    expect(documents.has("dirty.md")).toBe(true);
+    expect(documents.has("initial.md")).toBe(true);
+    expect(pendingFree).not.toHaveBeenCalled();
+
+    protectedPaths.delete("dirty.md");
+    documents.evict((path) => protectedPaths.has(path));
+    expect(documents.has("dirty.md")).toBe(false);
+    expect(documents.has("initial.md")).toBe(true);
+    documents.clear();
+    expect(pendingFree).toHaveBeenCalledOnce();
+    expect(documents.has("initial.md")).toBe(false);
   });
 });
