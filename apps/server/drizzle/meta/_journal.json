@@ -57,6 +57,13 @@
       "when": 1795415523327,
       "tag": "0007_vault_obsidian_configs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796743234679,
+      "tag": "0008_vault_document_states",
+      "breakpoints": true
     }
   ]
 }

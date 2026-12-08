@@ -90,7 +90,21 @@ export const syncEvents = pgTable("sync_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("sync_event_id").on(table.vaultId, table.eventId),
+  index("sync_events_vault_path_cursor").on(table.vaultId, table.path, table.cursor),
+  index("sync_events_vault_rename_source_cursor").on(table.vaultId, table.oldPath, table.cursor)
+    .where(sql`${table.operation} = 'rename'`),
   primaryKey({ columns: [table.vaultId, table.cursor] }),
+]);
+
+export const vaultDocumentStates = pgTable("vault_document_states", {
+  vaultId: uuid("vault_id").notNull().references(() => vaults.id, { onDelete: "cascade" }),
+  path: text("path").notNull(),
+  loroSnapshot: text("loro_snapshot").notNull(),
+  pendingUpdates: text("pending_updates"),
+  firstTextPayload: text("first_text_payload"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.vaultId, table.path] }),
 ]);
 
 export const snapshots = pgTable("snapshots", {
@@ -103,6 +117,7 @@ export const snapshots = pgTable("snapshots", {
 }, (table) => [
   primaryKey({ columns: [table.vaultId, table.version] }),
   index("snapshot_vault_path").on(table.vaultId, table.path),
+  index("snapshots_vault_created_at").on(table.vaultId, table.createdAt),
 ]);
 
 export const blobs = pgTable("blobs", {

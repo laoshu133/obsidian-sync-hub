@@ -12,4 +12,14 @@ describe("exchange validation", () => {
     expect(() => parseExchange({ vaultName: "v", deviceId: "test", cursor: 0, events: [{ ...event, path: "../secret" }] })).toThrow();
     expect(() => parseExchange({ vaultName: "v", deviceId: "test", cursor: 0, events: [{ ...event, payload: undefined }] })).toThrow();
   });
+
+  it("accepts an optional realtime connection status", () => {
+    const request = { vault: "v", deviceId: "test", cursor: 0, events: [] };
+    expect(parseExchange(request).realtimeConnected).toBeUndefined();
+    expect(parseExchange({ ...request, realtimeConnected: true }).realtimeConnected).toBe(true);
+    expect(parseExchange({ ...request, realtimeConnected: false }).realtimeConnected).toBe(false);
+    for (const realtimeConnected of [null, 1, "true", {}]) {
+      expect(() => parseExchange({ ...request, realtimeConnected })).toThrow("Invalid realtime connection status");
+    }
+  });
 });

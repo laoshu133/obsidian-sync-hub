@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getDb } from "./db.js";
 import { apiKeys, apiKeyVaults, users, vaults } from "./schema.js";
@@ -30,24 +30,30 @@ export function requestKey(request: Request): string {
 async function authenticateKey(token: string) {
   if (!/^osh_[\w-]{43}$/.test(token)) return;
   const prefix = token.slice(0, 16);
-  const [key] = await getDb().select({ keyHash: apiKeys.keyHash, username: apiKeys.username, role: users.role })
+  const [key] = await getDb().select({
+    keyHash: apiKeys.keyHash, username: apiKeys.username, role: users.role, lastUsedAt: apiKeys.lastUsedAt,
+  })
     .from(apiKeys).innerJoin(users, eq(users.username, apiKeys.username)).where(activeKey(prefix)).limit(1);
   if (!key || !hasWorkspaceAccess(key.role)) return;
   const actual = createHash("sha256").update(token).digest();
   const expected = Buffer.from(key.keyHash, "hex");
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return;
-  return { prefix, username: key.username };
+  return { prefix, username: key.username, lastUsedAt: key.lastUsedAt };
 }
 
-async function markUsed(prefix: string) {
-  await getDb().update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.prefix, prefix));
+async function markUsed({ prefix, lastUsedAt }: { prefix: string; lastUsedAt: Date | null }) {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 5 * 60_000);
+  if (lastUsedAt && lastUsedAt >= cutoff) return;
+  await getDb().update(apiKeys).set({ lastUsedAt: now })
+    .where(and(activeKey(prefix), or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, cutoff))));
 }
 
 export async function listKeyVaults(token: string) {
   const key = await authenticateKey(token);
   if (!key) throw new Error("UNAUTHORIZED");
   const rows = await scopedVaults().where(activeKey(key.prefix)).orderBy(asc(vaults.name));
-  await markUsed(key.prefix);
+  await markUsed(key);
   return rows.filter((vault) => hasWorkspaceAccess(vault.role)).map(({ id, name, username, nextCursor }) => ({ id, name, owner: username, cursor: nextCursor - 1 }));
 }
 
@@ -58,6 +64,6 @@ export async function resolveKeyVault(token: string, selector: string) {
   if (!match) return;
   const [vault] = await scopedVaults().where(and(activeKey(key.prefix), match)).limit(1);
   if (!vault || !hasWorkspaceAccess(vault.role)) return;
-  await markUsed(key.prefix);
+  await markUsed(key);
   return { id: vault.id, username: vault.username, name: vault.name };
 }

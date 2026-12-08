@@ -15,7 +15,7 @@ await app.prepare();
 await migrate();
 await initializeExistingAccounts();
 const server = createServer((req, res) => handle(req, res));
-const handleRealtime = attachRealtimeSync();
+const handleRealtime = attachRealtimeSync(server);
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/api/v1/realtime") {

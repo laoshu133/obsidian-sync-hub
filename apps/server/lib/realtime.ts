@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, WebSocket } from "ws";
 import { hasKeyAccess, resolveKeyVault } from "./api-auth.js";
@@ -10,8 +10,12 @@ interface Peer {
   username: string;
   selector: string;
   prefix?: string;
-  canAccess: () => Promise<boolean>;
+  canReceiveNotification: () => Promise<boolean>;
+  alive: boolean;
 }
+
+const HEARTBEAT_INTERVAL = 30_000;
+const NOTIFICATION_ACCESS_TTL = 30_000;
 
 async function resolveAccess(request: IncomingMessage, selector: string) {
   const token = request.headers.authorization?.replace(/^Bearer /, "") ?? "";
@@ -28,12 +32,29 @@ async function resolveAccess(request: IncomingMessage, selector: string) {
   if (vault) return { vaultId: vault.id, username: vault.username, prefix: token ? token.slice(0, 16) : undefined };
 }
 
-export function attachRealtimeSync() {
+export function attachRealtimeSync(server: Server) {
   const sockets = new Map<string, Map<WebSocket, Peer>>();
   const wss = new WebSocketServer({ noServer: true });
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  const stopHeartbeat = () => {
+    clearInterval(heartbeat);
+    heartbeat = undefined;
+  };
+  const pingPeers = () => {
+    for (const peers of sockets.values()) {
+      for (const [ws, peer] of peers) {
+        if (!peer.alive) ws.terminate();
+        else if (ws.readyState === WebSocket.OPEN) {
+          peer.alive = false;
+          ws.ping();
+        }
+      }
+    }
+  };
   const notify = (vaultId: string) => {
-    for (const [socket, { canAccess, selector }] of sockets.get(vaultId) ?? []) {
-      void canAccess().then((allowed) => {
+    for (const [socket, { canReceiveNotification, selector }] of sockets.get(vaultId) ?? []) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      void canReceiveNotification().then((allowed) => {
         if (!allowed) socket.close(1008, "Access revoked");
         else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "changed", vaultName: selector }));
       }).catch(() => socket.close(1011, "Could not check access"));
@@ -55,6 +76,17 @@ export function attachRealtimeSync() {
   realtime.syncHubDisconnectKey = (prefix, vaultIds) =>
     closeMatching((peer, vaultId) => peer.prefix === prefix && (!vaultIds || vaultIds.includes(vaultId)));
   realtime.syncHubDisconnectVault = (deletedId) => closeMatching((_peer, vaultId) => vaultId === deletedId);
+  server.once("close", () => {
+    stopHeartbeat();
+    for (const ws of wss.clients) ws.terminate();
+    wss.close();
+    if (realtime.syncHubNotify === notify) {
+      delete realtime.syncHubNotify;
+      delete realtime.syncHubDisconnectAccount;
+      delete realtime.syncHubDisconnectKey;
+      delete realtime.syncHubDisconnectVault;
+    }
+  });
 
   return (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(request.url ?? "/", "http://localhost");
@@ -69,12 +101,31 @@ export function attachRealtimeSync() {
         : async () => (await resolveSessionVault(request.headers.cookie ?? "", vaultId))?.id === vaultId;
       wss.handleUpgrade(request, socket, head, (ws) => {
         const peers = sockets.get(vaultId) ?? new Map<WebSocket, Peer>();
-        peers.set(ws, { username, prefix, selector, canAccess });
+        let notificationAccess = Promise.resolve(true);
+        let recheckAfter = Date.now() + NOTIFICATION_ACCESS_TTL;
+        const peer: Peer = {
+          username, prefix, selector, alive: true,
+          canReceiveNotification: () => {
+            const now = Date.now();
+            if (now >= recheckAfter) {
+              notificationAccess = canAccess();
+              recheckAfter = now + NOTIFICATION_ACCESS_TTL;
+            }
+            return notificationAccess;
+          },
+        };
+        peers.set(ws, peer);
         sockets.set(vaultId, peers);
+        if (!heartbeat) {
+          heartbeat = setInterval(pingPeers, HEARTBEAT_INTERVAL);
+          heartbeat.unref();
+        }
+        ws.on("pong", () => { peer.alive = true; });
         ws.on("error", () => ws.close());
         ws.on("close", () => {
           peers.delete(ws);
           if (!peers.size) sockets.delete(vaultId);
+          if (!sockets.size) stopHeartbeat();
         });
         ws.on("message", async (data) => {
           try {
@@ -84,7 +135,8 @@ export function attachRealtimeSync() {
               throw new Error("Invalid realtime request");
             }
             if (!await canAccess()) return ws.close(1008, "Access revoked");
-            ws.send(JSON.stringify({ type: "events", ...(await pull(vaultId, message.cursor)) }));
+            const response = await pull(vaultId, message.cursor, [], [], true);
+            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "events", ...response }));
           } catch {
             ws.send(JSON.stringify({ type: "error", error: "Invalid realtime request" }));
           }
