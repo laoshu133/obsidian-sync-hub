@@ -1,4 +1,4 @@
-import { Outbox, VaultDocuments, readDocumentText, type OutboxStorage, type SyncStorage } from "@sync-hub/core/plugin";
+import { Outbox, VaultDocuments, readDocumentText, type OutboxStorage } from "@sync-hub/core/plugin";
 import { hashContent, IgnoreRules, isTextPath, normalizeName, normalizeVaultPath, type ExchangeResponse, type StoredSyncEvent, type SyncEvent } from "@sync-hub/protocol";
 import { type ButtonComponent, MarkdownView, Modal, Notice, Platform, Plugin, PluginSettingTab, requestUrl, Setting, TFile, type App } from "obsidian";
 import { RealtimeConnection } from "./realtime";
@@ -6,6 +6,8 @@ import { checkManualVault, hasRemoteCheckpoint, listRemoteVaults, normalizeServe
 import { conflictCopyPath, mergeStrategies, RemoteVaultContents, type MergeStrategy } from "./initial-merge";
 import { readConfigChanges } from "./obsidian-config";
 import { SYNC_LOG_VIEW, SyncLog, SyncLogView } from "./sync-log";
+import { DocumentCheckpoints, SnapshotFiles } from "./document-checkpoints";
+import { isOffline, pollDelay } from "./sync-timing";
 
 interface Settings {
   serverUrl: string;
@@ -26,19 +28,26 @@ const DEFAULT_SETTINGS: Settings = { serverUrl: "", vaultName: "", apiKey: "", d
 interface SavedBinding {
   settings: Settings;
   state: Record<string, string>;
+  documentStoreId?: string;
 }
 
 type Connection = { serverUrl: string; apiKey: string; vaultName: string; vaultId?: string };
 
-class PluginDataStore implements SyncStorage, OutboxStorage {
+class PluginDataStore implements OutboxStorage {
   constructor(private readonly persist: (state: Record<string, string>) => Promise<void>, private readonly state: Record<string, string>) {}
   async get(key: string) { return this.state[key] ?? null; }
   async set(key: string, value: string) { this.state[key] = value; await this.persist(this.state); }
-  async delete(key: string) { delete this.state[key]; await this.persist(this.state); }
-  async keys() { return Object.keys(this.state); }
   async load() { return JSON.parse(this.state.outbox ?? "[]") as SyncEvent[]; }
   async save(events: SyncEvent[]) { this.state.outbox = JSON.stringify(events); await this.persist(this.state); }
   snapshot() { return { ...this.state }; }
+}
+
+const RECONCILE_INTERVAL = 5 * 60_000;
+const CONFIG_SCAN_INTERVAL = 60_000;
+type FileStats = Pick<TFile["stat"], "mtime" | "size">;
+
+function sameStats(a: FileStats | undefined, b: FileStats) {
+  return a?.mtime === b.mtime && a.size === b.size;
 }
 
 export default class SyncHubPlugin extends Plugin {
@@ -47,14 +56,22 @@ export default class SyncHubPlugin extends Plugin {
   private documents = new VaultDocuments();
   private outbox?: Outbox;
   private store?: PluginDataStore;
+  private checkpoints?: DocumentCheckpoints;
+  private documentStoreId = "";
+  private dataWrite = Promise.resolve();
   private syncing = false;
   private wakeAgain = false;
   private syncTimer?: ReturnType<typeof setTimeout>;
+  private pendingImmediateSync = false;
+  private fallbackPollAfter = 5000;
   private readonly pendingWrites = new Map<string, string>();
   private readonly observed = new Map<string, string>();
+  private readonly observedStats = new Map<string, FileStats>();
   private readonly debouncers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly fileChains = new Map<string, Promise<void>>();
   private scanTimer?: ReturnType<typeof setInterval>;
+  private scanOnFocus?: ReturnType<typeof setTimeout>;
+  private unloaded = false;
   private scanning = false;
   private statusBar?: HTMLElement;
   private realtime?: RealtimeConnection;
@@ -77,7 +94,17 @@ export default class SyncHubPlugin extends Plugin {
     this.previousBindings = saved?.previousBindings ?? [];
     this.ignored = new IgnoreRules(this.settings.exclusionRules.split("\n"));
     if (!this.settings.deviceId) this.settings.deviceId = crypto.randomUUID();
-    await this.loadState(saved?.state ?? {});
+    this.documentStoreId = saved?.documentStoreId ?? this.settings.deviceId;
+    const state = saved?.state ?? {};
+    let migrated = await this.snapshotFiles(this.documentStoreId).migrate(state);
+    for (const [index, binding] of this.previousBindings.entries()) {
+      const id = binding.documentStoreId ?? `legacy-${index}`;
+      if (!await this.snapshotFiles(id).migrate(binding.state)) continue;
+      binding.documentStoreId = id;
+      migrated = true;
+    }
+    if (migrated) await this.persistState(state);
+    await this.loadState(state);
     this.addSettingTab(new SyncHubSettingTab(this.app, this));
     this.statusBar = this.addStatusBarItem();
     this.statusBar.setText("Sync Hub: idle");
@@ -94,37 +121,83 @@ export default class SyncHubPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("create", (file) => { if (file instanceof TFile) this.scheduleFile(file); }));
       this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
         if (file instanceof TFile && this.reconciled && !this.switchingConnection && !this.remoteApplying) {
-          void this.rename(file, oldPath).catch((error) => this.report(`Could not capture rename of ${oldPath}`, error));
+          const path = normalizeVaultPath(file.path);
+          const source = normalizeVaultPath(oldPath);
+          const beforeRename = this.fileChains.get(source);
+          void this.serialize(path, async () => {
+            await beforeRename;
+            await this.rename(file, source, path);
+          });
         }
       }));
       this.registerEvent(this.app.vault.on("delete", (file) => {
         if (file instanceof TFile && this.reconciled && !this.switchingConnection && !this.remoteApplying) {
-          void this.remove(file.path).catch((error) => this.report(`Could not capture deletion of ${file.path}`, error));
+          const path = normalizeVaultPath(file.path);
+          void this.serialize(path, () => this.remove(path));
         }
       }));
       this.registerEvent(this.app.workspace.on("editor-change", (editor, info) => {
         if (info.file) this.scheduleEditor(info.file.path, editor.getValue());
       }));
-      this.scheduleSync(0);
+      if (typeof window !== "undefined") {
+        this.registerDomEvent(window, "focus", () => this.scheduleReconcile());
+        this.registerDomEvent(window, "offline", () => {
+          clearTimeout(this.syncTimer);
+          this.syncTimer = undefined;
+          this.pendingImmediateSync = false;
+          this.realtime?.pause();
+        });
+        this.registerDomEvent(window, "online", () => {
+          this.realtime?.connect();
+          this.scheduleSync(0);
+          this.scheduleReconcile();
+        });
+      }
+      if (typeof document !== "undefined") this.registerDomEvent(document, "visibilitychange", () => {
+        if (document.hidden) {
+          if (this.syncTimer) this.scheduleSync(this.fallbackPollAfter);
+        } else {
+          this.scheduleSync(0);
+          this.scheduleReconcile();
+        }
+      });
       if (Platform.isDesktopApp) this.scanTimer = setInterval(() => {
-        void this.reconcileLocalVault().catch((error) => this.report("Could not scan local files", error));
-      }, 2000);
+        if (typeof document === "undefined" || !document.hidden) this.scheduleReconcile();
+      }, RECONCILE_INTERVAL);
       this.connectRealtime();
+      this.scheduleSync(0);
     });
   }
 
+  private snapshotFiles(id: string) {
+    return new SnapshotFiles(this.app.vault.adapter, `${this.app.vault.configDir}/plugins/${this.manifest.id}/documents`, id);
+  }
+
   private async loadState(state: Record<string, string>) {
-    this.documents = new VaultDocuments();
+    const documents = new VaultDocuments();
+    const files = this.snapshotFiles(this.documentStoreId);
+    await files.restore((path, snapshot) => documents.restoreSnapshot(path, snapshot));
+    this.documents = documents;
+    this.checkpoints = new DocumentCheckpoints(files, (path) => documents.snapshot(path),
+      (error) => this.report("Could not save document snapshots", error));
     this.nextConfigScan = 0;
     this.awaitingInitialization.clear();
     this.store = new PluginDataStore((value) => this.persistState(value), state);
     this.outbox = new Outbox(this.store);
     await this.outbox.restore();
     for (const event of this.outbox.pending(Number.MAX_SAFE_INTEGER)) {
-      if (event.initialize) this.awaitingInitialization.add(event.path);
-    }
-    for (const key of await this.store.keys()) {
-      if (key.startsWith("document:")) await this.documents.restore(key.slice(9), this.store);
+      if (event.operation === "rename" && event.oldPath && documents.has(event.oldPath) && !documents.has(event.path)) {
+        documents.move(event.oldPath, event.path);
+        this.checkpoints.move(event.oldPath, event.path);
+      }
+      if (event.kind !== "text" || !event.payload) continue;
+      if (event.initialize) {
+        this.awaitingInitialization.add(event.path);
+        if (documents.has(event.path)) continue;
+      }
+      // The outbox can survive a shutdown before the debounced checkpoint.
+      documents.import(event.path, event.payload);
+      this.checkpoints.mark(event.path);
     }
   }
 
@@ -146,18 +219,35 @@ export default class SyncHubPlugin extends Plugin {
         const response = await this.http(`${endpoint}/api/v1/realtime-ticket?vault=${encodeURIComponent(selector)}`, "GET");
         if (response.status !== 200) throw new Error(`Realtime authentication failed (HTTP ${response.status})`);
         return (response.json as unknown as { ticket: string }).ticket;
-      }, (level, message) => this.log.write(level, message));
+      }, (level, message) => this.log.write(level, message), (connected) => {
+        if (connected) this.scheduleSync(0);
+        else this.scheduleSync(this.fallbackPollAfter);
+      });
+      this.realtime.connect();
     } catch (error) {
       this.report("Could not configure realtime notifications", error);
     }
   }
 
-  onunload() {
-    if (this.syncTimer) clearTimeout(this.syncTimer);
+  async onunload() {
+    this.unloaded = true;
+    clearTimeout(this.syncTimer);
+    clearTimeout(this.scanOnFocus);
     for (const timer of this.debouncers.values()) clearTimeout(timer);
+    this.debouncers.clear();
     this.realtime?.stop();
     if (this.scanTimer) clearInterval(this.scanTimer);
     this.app.workspace.detachLeavesOfType(SYNC_LOG_VIEW);
+    try {
+      await this.syncingPromise;
+      for (const [path, content] of this.pendingWrites) {
+        this.serialize(path, () => this.captureText(path, content));
+      }
+      await Promise.allSettled(this.fileChains.values());
+      await this.checkpoints?.flush();
+    } catch (error) {
+      this.report("Could not flush plugin state", error);
+    }
   }
 
   private async openSyncLog() {
@@ -171,23 +261,30 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleEditor(path: string, content: string) {
-    if (this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(path)) return;
+    path = normalizeVaultPath(path);
+    if (this.unloaded || this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(path)) return;
     this.pendingWrites.set(path, content);
-    this.observed.set(path, content);
     const existing = this.debouncers.get(path);
     if (existing) clearTimeout(existing);
     this.debouncers.set(path, setTimeout(() => {
       this.debouncers.delete(path);
-      this.serialize(path, () => this.captureText(path, content));
-    }, 250));
-    this.realtime?.activity();
+      this.serialize(path, async () => {
+        if (this.pendingWrites.get(path) !== content) return;
+        if (!await this.captureText(path, content)) return;
+        // Let the ensuing save event confirm the disk version. Keep the edit
+        // available for a remote update while Obsidian is still saving it.
+        const file = this.app.vault.getAbstractFileByPath(path);
+        if (file instanceof TFile) await this.captureFile(file);
+      });
+    }, 1000));
   }
 
-  private serialize(path: string, work: () => Promise<void>): void {
+  private serialize(path: string, work: () => Promise<unknown>): Promise<void> {
     const previous = this.fileChains.get(path) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(work);
+    const next = previous.then(work).then(() => undefined, (error) => this.report(`Could not capture ${path}`, error));
     this.fileChains.set(path, next);
     void next.finally(() => { if (this.fileChains.get(path) === next) this.fileChains.delete(path); });
+    return next;
   }
 
   private async http(url: string, method: string, body?: string | ArrayBuffer): Promise<{ status: number; json: ExchangeResponse; bytes: ArrayBuffer }> {
@@ -197,12 +294,15 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleFile(file: TFile) {
-    if (this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(file.path)) return;
-    const existing = this.debouncers.get(file.path);
+    if (this.unloaded || this.switchingConnection || !this.reconciled || this.remoteApplying || !this.isSyncable(file.path)) return;
+    const path = normalizeVaultPath(file.path);
+    this.observedStats.delete(path);
+    const existing = this.debouncers.get(path);
+    if (existing && this.pendingWrites.has(path)) return;
     if (existing) clearTimeout(existing);
-    this.debouncers.set(file.path, setTimeout(() => {
-      this.debouncers.delete(file.path);
-      this.serialize(file.path, () => this.captureFile(file));
+    this.debouncers.set(path, setTimeout(() => {
+      this.debouncers.delete(path);
+      this.serialize(path, () => this.captureFile(file));
     }, 100));
   }
 
@@ -211,59 +311,84 @@ export default class SyncHubPlugin extends Plugin {
       const normalized = normalizeVaultPath(path);
       const initialize = !this.documents.has(normalized);
       this.documents.observe(normalized, content);
-      if (this.awaitingInitialization.has(normalized)) return;
-      await this.enqueueDocument(normalized, initialize);
-    } catch (error) { this.report(`Could not capture edit to ${path}`, error); }
+      if (!this.awaitingInitialization.has(normalized)) await this.enqueueDocument(normalized, initialize);
+      this.observed.set(normalized, content);
+      return true;
+    } catch (error) {
+      this.report(`Could not capture edit to ${path}`, error);
+      return false;
+    }
   }
 
   private async captureFile(file: TFile) {
     try {
       const path = normalizeVaultPath(file.path);
       if (!this.isSyncable(path)) return;
+      const { mtime, size } = file.stat;
       if (isTextPath(path)) {
         const content = await this.app.vault.read(file);
         if (this.pendingWrites.has(path) && this.pendingWrites.get(path) !== content) return;
-        if (this.pendingWrites.get(path) === content) {
-          this.pendingWrites.delete(path);
-          return;
-        }
-        this.observed.set(path, content);
-        await this.captureText(path, content);
+        if (this.observed.get(path) !== content && !await this.captureText(path, content)) return;
+        if (this.pendingWrites.get(path) === content) this.pendingWrites.delete(path);
       } else {
         const bytes = new Uint8Array(await this.app.vault.readBinary(file));
         const hash = await hashContent(bytes);
-        if (this.observed.get(path) === hash) return;
-        await this.uploadBlob(hash, bytes);
-        await this.enqueue({ operation: "upsert", path, kind: "binary", payload: hash, size: bytes.length, mtime: file.stat.mtime });
-        this.observed.set(path, hash);
+        if (this.observed.get(path) !== hash) {
+          await this.uploadBlob(hash, bytes);
+          await this.enqueue({ operation: "upsert", path, kind: "binary", payload: hash, size: bytes.length, mtime });
+          this.observed.set(path, hash);
+        }
+      }
+      if (normalizeVaultPath(file.path) === path && sameStats({ mtime, size }, file.stat)) {
+        this.observedStats.set(path, { mtime, size });
       }
     } catch (error) { this.report(`Could not capture local file ${file.path}`, error); }
   }
 
-  private async rename(file: TFile, oldPath: string) {
-    if (!this.isSyncable(file.path) || this.isConfigPath(oldPath)) return;
-    const normalized = normalizeVaultPath(oldPath);
-    this.documents.move(normalized, file.path);
-    await this.documents.checkpoint(file.path, this.store!);
-    await this.store?.delete(`document:${normalized}`);
-    await this.enqueue({ operation: "rename", path: file.path, oldPath: normalizeVaultPath(oldPath) });
-    await this.captureFile(file);
+  private async rename(file: TFile, oldPath: string, path: string) {
+    if (path === oldPath) return;
+    this.observed.delete(oldPath);
+    this.observedStats.delete(oldPath);
+    this.observedStats.delete(path);
+    clearTimeout(this.debouncers.get(oldPath));
+    this.debouncers.delete(oldPath);
+    const content = this.pendingWrites.get(oldPath);
+    this.pendingWrites.delete(oldPath);
+    if (!this.isSyncable(path) || this.isConfigPath(oldPath)) return;
+    await this.outbox?.enqueue({ eventId: crypto.randomUUID(), deviceId: this.settings.deviceId,
+      sequence: ++this.settings.sequence, operation: "rename", path, oldPath });
+    this.documents.move(oldPath, path);
+    this.checkpoints?.move(oldPath, path);
+    if (content !== undefined) {
+      this.pendingWrites.set(path, content);
+      await this.captureText(path, content);
+    }
+    this.scheduleSync(0);
+    if (normalizeVaultPath(file.path) === path) await this.captureFile(file);
   }
 
   private async remove(path: string) {
+    path = normalizeVaultPath(path);
+    this.observed.delete(path);
+    this.observedStats.delete(path);
+    this.pendingWrites.delete(path);
+    clearTimeout(this.debouncers.get(path));
+    this.debouncers.delete(path);
     if (!this.isSyncable(path)) return;
-    await this.enqueue({ operation: "delete", path: normalizeVaultPath(path) });
+    await this.enqueue({ operation: "delete", path });
   }
 
   private async enqueueDocument(path: string, initialize: boolean) {
     if (!this.store) return;
-    const event = this.documents.exportEvent({ eventId: crypto.randomUUID(), deviceId: this.settings.deviceId, sequence: ++this.settings.sequence, operation: "upsert", path, initialize });
+    const event = this.documents.exportEvent({ eventId: crypto.randomUUID(), deviceId: this.settings.deviceId, sequence: this.settings.sequence + 1, operation: "upsert", path, initialize });
     if (event) {
+      this.settings.sequence = event.sequence;
       if (initialize) this.awaitingInitialization.add(path);
-      await this.outbox?.enqueue(event);
+      const persisted = this.outbox?.enqueue(event);
+      this.checkpoints?.mark(path);
+      await persisted;
+      this.scheduleSync(0);
     }
-    await this.documents.checkpoint(path, this.store);
-    this.scheduleSync(0);
   }
 
   private async enqueue(event: Omit<SyncEvent, "eventId" | "deviceId" | "sequence">) {
@@ -272,11 +397,19 @@ export default class SyncHubPlugin extends Plugin {
   }
 
   private scheduleSync(delay: number) {
-    if (this.syncTimer) clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => void this.sync(), delay);
+    if (this.unloaded || isOffline() || (delay > 0 && this.pendingImmediateSync)) return;
+    clearTimeout(this.syncTimer);
+    this.pendingImmediateSync = delay === 0;
+    const hidden = typeof document !== "undefined" && document.hidden;
+    this.syncTimer = setTimeout(() => {
+      this.syncTimer = undefined;
+      this.pendingImmediateSync = false;
+      void this.sync();
+    }, delay === 0 ? 0 : pollDelay(delay, !!this.realtime?.isConnected, hidden));
   }
 
   async sync(manual = false) {
+    if (this.unloaded || isOffline()) return;
     if (this.switchingConnection || this.historyBlocked) {
       if (manual && this.historyBlocked) this.report("Sync is paused", "Check the vault connection and server backup.");
       return;
@@ -306,9 +439,12 @@ export default class SyncHubPlugin extends Plugin {
       if (this.settings.initialMerge && !this.switchingConnection) await this.mergeInitialFiles(this.settings.initialMerge);
       do {
         this.wakeAgain = false;
+        if (this.unloaded || this.switchingConnection || isOffline()) return;
         const events = this.reconciled ? this.outbox?.pending() ?? [] : [];
+        if (events.length) await this.checkpoints?.flush();
         const cursorBefore = this.settings.cursor;
-        const response = await this.http(`${this.settings.serverUrl.replace(/\/$/, "")}/api/v1/sync/exchange?vault=${encodeURIComponent(this.vaultSelector())}`, "POST", JSON.stringify({ vault: this.vaultSelector(), deviceId: this.settings.deviceId, cursor: this.settings.cursor, cursorEventId: this.settings.cursorEventId, expectEmpty: this.settings.expectEmpty, events }));
+        const realtimeConnected = !!this.realtime?.isConnected;
+        const response = await this.http(`${this.settings.serverUrl.replace(/\/$/, "")}/api/v1/sync/exchange?vault=${encodeURIComponent(this.vaultSelector())}`, "POST", JSON.stringify({ vault: this.vaultSelector(), deviceId: this.settings.deviceId, cursor: this.settings.cursor, cursorEventId: this.settings.cursorEventId, expectEmpty: this.settings.expectEmpty, realtimeConnected, events }));
         if (response.status !== 200) {
           const { code, error } = response.json as ExchangeResponse & { code?: string; error?: string };
           if (code === "SYNC_HISTORY_CHANGED" || (response.status === 400 && error?.startsWith("Device cursor is ahead"))) {
@@ -320,8 +456,6 @@ export default class SyncHubPlugin extends Plugin {
           }
           throw new Error(`HTTP ${response.status}: ${error ?? "Unknown server error"}`);
         }
-        this.settings.expectEmpty = undefined;
-        this.realtime?.activity();
         const result = response.json;
         accepted += result.accepted.length;
         received += result.events.filter((event) => event.deviceId !== this.settings.deviceId).length;
@@ -333,19 +467,26 @@ export default class SyncHubPlugin extends Plugin {
             const local = this.pendingWrites.get(event.path) ?? await this.readLocal(event.path) ?? this.documents.text(event.path);
             this.documents.rebase(event.path, event.payload, local);
             this.awaitingInitialization.delete(event.path);
+            this.checkpoints?.mark(event.path);
+            if (!await this.captureText(event.path, local)) throw new Error(`Could not checkpoint initialization of ${event.path}`);
             confirmedInitializations.add(event.eventId);
-            await this.captureText(event.path, local);
           } else if (event.deviceId !== this.settings.deviceId) {
             await this.applyRemote(event);
           }
         }
-        await this.outbox?.acknowledge([...confirmedInitializations, ...[...result.accepted, ...result.duplicate]
-          .filter((id) => !pendingInitializations.has(id))]);
-        if (result.cursor >= this.settings.cursor) {
-          this.settings.cursor = result.cursor;
-          this.settings.cursorEventId = result.cursorEventId ?? result.events.at(-1)?.eventId ?? this.settings.cursorEventId;
+        const acknowledged = [...confirmedInitializations, ...[...result.accepted, ...result.duplicate]
+          .filter((id) => !pendingInitializations.has(id))];
+        const cursor = Math.max(result.cursor, cursorBefore);
+        const cursorEventId = result.cursor >= cursorBefore
+          ? result.cursorEventId ?? result.events.at(-1)?.eventId ?? this.settings.cursorEventId
+          : this.settings.cursorEventId;
+        const settingsChanged = cursor !== cursorBefore || cursorEventId !== this.settings.cursorEventId ||
+          this.settings.expectEmpty !== undefined;
+        if (settingsChanged || acknowledged.length) await this.checkpoints?.flush();
+        await this.outbox?.acknowledge(acknowledged);
+        if (settingsChanged) {
+          await this.persistSyncProgress({ cursor, cursorEventId, expectEmpty: undefined });
         }
-        await this.saveSettings();
         if (!this.reconciled && !result.hasMore && !this.switchingConnection) {
           this.reconciled = true;
           await this.reconcileLocalVault();
@@ -356,14 +497,18 @@ export default class SyncHubPlugin extends Plugin {
         if (this.outbox?.pending().length) this.wakeAgain = true;
         if (!this.syncCompleted) { this.syncCompleted = true; this.wakeAgain = true; }
         pollAfter = result.pollAfterMs;
+        this.fallbackPollAfter = realtimeConnected ? Math.min(pollAfter, 5000) : pollAfter;
       } while (this.wakeAgain);
       if (manual || firstSync || this.syncFailed || accepted || received) {
         const summary = accepted || received ? `${accepted} changes sent, ${received} received.` : "No changes to sync.";
         this.log.write("info", `Sync completed. ${summary}`);
       }
       this.syncFailed = false;
-      if (this.reconciled && !this.switchingConnection) await this.publishObsidianConfig(manual);
-      this.scheduleSync(this.wakeAgain || this.outbox?.pending().length ? 0 : pollAfter);
+      if (this.reconciled && !this.switchingConnection && !this.unloaded && !isOffline()) {
+        await this.publishObsidianConfig(manual || accepted > 0 || received > 0);
+      }
+      this.scheduleSync(this.wakeAgain || this.outbox?.pending().length ? 0
+        : this.realtime?.isConnected ? pollAfter : this.fallbackPollAfter);
     } catch (error) {
       this.syncFailed = true;
       this.report("Sync failed (retrying in 15 seconds)", error);
@@ -380,19 +525,31 @@ export default class SyncHubPlugin extends Plugin {
     this.remoteApplying = true;
     try {
     if (event.operation === "rename" && event.oldPath) {
+      clearTimeout(this.debouncers.get(event.oldPath));
+      this.debouncers.delete(event.oldPath);
+      await this.fileChains.get(event.oldPath);
       const source = this.app.vault.getAbstractFileByPath(event.oldPath);
+      const previous = this.observed.get(event.oldPath);
+      const unchanged = source instanceof TFile && sameStats(this.observedStats.get(event.oldPath), source.stat);
       if (source) await this.app.vault.rename(source, event.path);
       this.observed.delete(event.oldPath);
-      this.pendingWrites.delete(event.oldPath);
+      this.observedStats.delete(event.oldPath);
+      this.observedStats.delete(event.path);
+      if (unchanged && previous !== undefined) this.rememberRemote(event.path, source, previous);
+      const localEdit = this.pendingWrites.get(event.oldPath);
       this.documents.move(event.oldPath, event.path);
-      await this.documents.checkpoint(event.path, this.store!);
-      await this.store?.delete(`document:${event.oldPath}`);
+      this.checkpoints?.move(event.oldPath, event.path);
+      if (localEdit !== undefined && !await this.captureText(event.path, localEdit)) {
+        throw new Error("Could not capture the pending local edit after rename.");
+      }
+      this.pendingWrites.delete(event.oldPath);
       return;
     }
     if (event.operation === "delete") {
       const file = this.app.vault.getAbstractFileByPath(event.path);
       if (file) await this.app.vault.delete(file);
       this.observed.delete(event.path);
+      this.observedStats.delete(event.path);
       this.pendingWrites.delete(event.path);
       return;
     }
@@ -404,16 +561,16 @@ export default class SyncHubPlugin extends Plugin {
         if (timer) clearTimeout(timer);
         this.debouncers.delete(event.path);
         await this.fileChains.get(event.path);
-        await this.captureText(event.path, localEdit);
+        if (!await this.captureText(event.path, localEdit)) throw new Error("Could not capture the pending local edit.");
         this.pendingWrites.delete(event.path);
       }
       this.documents.import(event.path, event.payload);
       const content = this.documents.text(event.path);
-      this.observed.set(event.path, content);
-      const file = this.app.vault.getAbstractFileByPath(event.path);
+      let file = this.app.vault.getAbstractFileByPath(event.path);
       if (file instanceof TFile) await this.app.vault.modify(file, content);
-      else if (!file) { await this.ensureParent(event.path); await this.app.vault.create(event.path, content); }
-      await this.documents.checkpoint(event.path, this.store!);
+      else if (!file) { await this.ensureParent(event.path); file = await this.app.vault.create(event.path, content); }
+      this.rememberRemote(event.path, file, content);
+      this.checkpoints?.mark(event.path);
       for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
         const view = leaf.view;
         if (view instanceof MarkdownView && view.file?.path === event.path) {
@@ -431,16 +588,23 @@ export default class SyncHubPlugin extends Plugin {
       const bytes = response.bytes;
       const hash = await hashContent(new Uint8Array(bytes));
       if (hash !== event.payload) throw new Error("Attachment integrity check failed");
-      this.observed.set(event.path, hash);
-      const file = this.app.vault.getAbstractFileByPath(event.path);
+      let file = this.app.vault.getAbstractFileByPath(event.path);
       if (file instanceof TFile) await this.app.vault.modifyBinary(file, bytes);
-      else if (!file) { await this.ensureParent(event.path); await this.app.vault.createBinary(event.path, bytes); }
+      else if (!file) { await this.ensureParent(event.path); file = await this.app.vault.createBinary(event.path, bytes); }
+      this.rememberRemote(event.path, file, hash);
     }
     } catch (error) {
       throw new Error(`Could not apply remote ${event.operation} for ${event.path}: ${this.errorMessage(error)}`, { cause: error });
     } finally {
       this.remoteApplying = false;
     }
+  }
+
+  private rememberRemote(path: string, file: unknown, content: string) {
+    if (!(file instanceof TFile)) return;
+    this.observed.set(path, content);
+    const { mtime, size } = file.stat;
+    this.observedStats.set(path, { mtime, size });
   }
 
   private async uploadBlob(hash: string, bytes: Uint8Array) {
@@ -480,14 +644,29 @@ export default class SyncHubPlugin extends Plugin {
   setExclusionRules(value: string) {
     this.settings.exclusionRules = value;
     this.ignored = new IgnoreRules(value.split("\n"));
+    this.observedStats.clear();
   }
 
   private persistState(state: Record<string, string>) {
-    return this.saveData({ settings: this.settings, state, previousBindings: this.previousBindings });
+    const data = { settings: { ...this.settings }, state: { ...state }, documentStoreId: this.documentStoreId,
+      previousBindings: this.previousBindings };
+    this.dataWrite = this.dataWrite.catch(() => undefined).then(() => this.saveData(data));
+    return this.dataWrite;
   }
 
   async saveSettings() {
     await this.persistState(this.store?.snapshot() ?? {});
+  }
+
+  private async persistSyncProgress(progress: Pick<Settings, "cursor" | "cursorEventId" | "expectEmpty">) {
+    const { cursor, cursorEventId, expectEmpty } = this.settings;
+    Object.assign(this.settings, progress);
+    try {
+      await this.saveSettings();
+    } catch (error) {
+      Object.assign(this.settings, { cursor, cursorEventId, expectEmpty });
+      throw error;
+    }
   }
 
   private async applyConnectionFile() {
@@ -522,9 +701,11 @@ export default class SyncHubPlugin extends Plugin {
     this.switchingConnection = true;
     const previousSettings = this.settings;
     const previousBindings = this.previousBindings;
+    const previousStoreId = this.documentStoreId;
     let previousState: Record<string, string> | undefined;
     try {
       await this.syncingPromise;
+      await this.checkpoints?.flush();
       const settings = this.settings;
       const oldSelector = settings.vaultName.split("/");
       const sameEndpoint = settings.serverUrl.replace(/\/+$/, "") === connection.serverUrl;
@@ -554,14 +735,18 @@ export default class SyncHubPlugin extends Plugin {
       if (settings.serverUrl && settings.vaultName && (settings.cursor || Object.keys(previousState).length)) {
         // Keep pending events and document snapshots associated with their original destination.
         const { checkpoint: _legacyCheckpoint, ...archivedState } = previousState;
-        this.previousBindings = [...this.previousBindings, { settings: { ...settings, apiKey: "" }, state: archivedState }];
+        this.previousBindings = [...this.previousBindings, {
+          settings: { ...settings, apiKey: "" }, state: archivedState, documentStoreId: this.documentStoreId,
+        }];
       }
       this.settings = { ...DEFAULT_SETTINGS, ...connection, deviceId: crypto.randomUUID(),
         exclusionRules: settings.exclusionRules, expectEmpty: remoteCursor === 0 && fileCount > 0,
         initialMerge: choice === "continue" ? undefined : choice };
+      this.documentStoreId = this.settings.deviceId;
       await this.persistState({});
       await this.loadState({});
       this.observed.clear();
+      this.observedStats.clear();
       this.reconciled = false;
       this.syncCompleted = false;
       this.syncFailed = false;
@@ -572,6 +757,7 @@ export default class SyncHubPlugin extends Plugin {
       if (previousState && this.settings !== previousSettings) {
         this.settings = previousSettings;
         this.previousBindings = previousBindings;
+        this.documentStoreId = previousStoreId;
         await this.loadState(previousState);
         await this.persistState(previousState);
       }
@@ -593,7 +779,7 @@ export default class SyncHubPlugin extends Plugin {
   private async publishObsidianConfig(manual: boolean) {
     const now = Date.now();
     if (!this.store || (!manual && now < this.nextConfigScan)) return;
-    this.nextConfigScan = now + 5000;
+    this.nextConfigScan = now + CONFIG_SCAN_INTERVAL;
     const store = this.store;
     try {
       const published = JSON.parse(await store.get("obsidian-config") ?? "{}");
@@ -603,10 +789,7 @@ export default class SyncHubPlugin extends Plugin {
       const endpoint = this.settings.serverUrl.replace(/\/$/, "");
       const response = await this.http(`${endpoint}/api/v1/sync/obsidian-config?vault=${encodeURIComponent(this.vaultSelector())}`,
         "PUT", JSON.stringify(files));
-      if (response.status === 404 || response.status === 405) {
-        this.nextConfigScan = now + 60_000;
-        return;
-      }
+      if (response.status === 404 || response.status === 405) return;
       if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
       await store.set("obsidian-config", JSON.stringify(checkpoint));
       this.configSyncFailed = false;
@@ -678,14 +861,15 @@ export default class SyncHubPlugin extends Plugin {
       const text = event.kind === "text";
       const snapshot = text ? remote.snapshot(path) : undefined;
       if (local instanceof TFile) {
+        const { mtime, size } = local.stat;
         const localContent = text ? await this.app.vault.read(local) : await this.app.vault.readBinary(local);
         const digest = await hashContent(typeof localContent === "string" ? new TextEncoder().encode(localContent) : new Uint8Array(localContent));
         const identical = text ? localContent === remote.text(path) : digest === event.payload;
         if (identical || strategy === "local") {
-          if (identical) this.observed.set(path, text ? remote.text(path) : digest);
+          if (identical && sameStats({ mtime, size }, local.stat)) this.rememberRemote(path, local, text ? remote.text(path) : digest);
           if (snapshot) {
             this.documents.import(path, snapshot);
-            await this.documents.checkpoint(path, this.store!);
+            this.checkpoints?.mark(path);
           }
           continue;
         }
@@ -694,10 +878,14 @@ export default class SyncHubPlugin extends Plugin {
       await this.applyRemote({ ...event, payload: snapshot ?? event.payload });
     }
 
-    this.settings.cursor = cursor;
-    this.settings.cursorEventId = cursorEventId;
+    await this.checkpoints?.flush();
     this.settings.initialMerge = undefined;
-    await this.saveSettings();
+    try {
+      await this.persistSyncProgress({ cursor, cursorEventId, expectEmpty: this.settings.expectEmpty });
+    } catch (error) {
+      this.settings.initialMerge = strategy;
+      throw error;
+    }
     this.reconciled = true;
     await this.reconcileLocalVault();
   }
@@ -719,21 +907,24 @@ export default class SyncHubPlugin extends Plugin {
     }
   }
 
+  private scheduleReconcile() {
+    if (this.unloaded || !this.reconciled || this.historyBlocked || !this.vaultSelector() || isOffline()) return;
+    clearTimeout(this.scanOnFocus);
+    this.scanOnFocus = setTimeout(() => {
+      void this.reconcileLocalVault().catch((error) => this.report("Could not scan local files", error));
+    }, 500);
+  }
+
   private async reconcileLocalVault() {
-    if (this.switchingConnection || !this.reconciled || this.scanning || this.remoteApplying) return;
+    if (this.unloaded || this.switchingConnection || !this.reconciled || this.scanning || this.remoteApplying || isOffline()) return;
     this.scanning = true;
     try {
       for (const file of this.app.vault.getFiles()) {
-        if (!this.isSyncable(file.path)) continue;
-        if (this.awaitingInitialization.has(file.path) || this.fileChains.has(file.path) || this.debouncers.has(file.path)) continue;
-        if (!isTextPath(file.path)) {
-          await this.captureFile(file);
-          continue;
-        }
-        const content = this.pendingWrites.get(file.path) ?? await this.app.vault.read(file);
-        if (this.observed.get(file.path) === content) continue;
-        this.observed.set(file.path, content);
-        await this.captureText(file.path, content);
+        if (this.unloaded || this.switchingConnection || isOffline()) break;
+        const path = normalizeVaultPath(file.path);
+        if (!this.isSyncable(path) || sameStats(this.observedStats.get(path), file.stat)) continue;
+        if (this.awaitingInitialization.has(path) || this.fileChains.has(path) || this.debouncers.has(path)) continue;
+        await this.serialize(path, () => this.captureFile(file));
       }
     } finally {
       this.scanning = false;

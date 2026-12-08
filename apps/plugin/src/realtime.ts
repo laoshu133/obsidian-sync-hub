@@ -1,3 +1,5 @@
+import { isOffline } from "./sync-timing";
+
 export class RealtimeConnection {
   private socket?: WebSocket;
   private stopped = false;
@@ -12,72 +14,72 @@ export class RealtimeConnection {
     private readonly onChange: () => void,
     private readonly ticket: () => Promise<string>,
     private readonly log: (level: "info" | "error", message: string) => void,
+    private readonly onStatus: (connected: boolean) => void,
   ) {}
 
-  activity(): void {
-    this.connect();
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "activity" }));
+  get isConnected(): boolean {
+    return !!this.socket && this.socket.readyState === WebSocket.OPEN;
   }
 
-  poll(): void {
-    this.activity();
+  pause(): void {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = undefined;
+    const socket = this.socket;
+    this.socket = undefined;
+    socket?.close();
   }
 
   stop(): void {
     this.stopped = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
-    this.close();
+    this.pause();
   }
 
-  private connect(): void {
-    if (this.stopped || this.socket || this.connecting || this.retryTimer) return;
+  connect(): void {
+    if (this.stopped || isOffline() || this.socket || this.connecting || this.retryTimer) return;
     this.connecting = true;
     void this.ticket().then((ticket) => {
-      if (this.stopped) return;
-      this.socket = new WebSocket(this.url, `sync-hub.${ticket}`);
-      this.socket.onopen = () => {
-        if (!this.disconnected || this.stopped) return;
+      if (this.stopped || isOffline()) return;
+      const socket = new WebSocket(this.url, `sync-hub.${ticket}`);
+      this.socket = socket;
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
+        this.onStatus(true);
         this.recoveryTimer = setTimeout(() => {
           this.recoveryTimer = undefined;
           this.attempts = 0;
+          if (this.disconnected) this.log("info", "Realtime notifications reconnected.");
           this.disconnected = false;
-          this.log("info", "Realtime notifications reconnected.");
         }, 5000);
       };
-      this.socket.onmessage = (message) => {
-        try { if (JSON.parse(message.data).type === "changed") this.onChange(); } catch { /* Invalid notifications are ignored; HTTP remains authoritative. */ }
+      socket.onmessage = (message) => {
+        if (this.socket !== socket) return;
+        try {
+          if (JSON.parse(message.data).type === "changed") this.onChange();
+        } catch { /* Invalid notifications are ignored; HTTP remains authoritative. */ }
       };
-      this.socket.onclose = (event) => {
-        this.socket = undefined;
-        if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
-        this.recoveryTimer = undefined;
-        if (this.stopped) return;
-        this.logDisconnect(`Realtime notifications disconnected (WebSocket code ${event.code}). Retrying.`);
-        const delay = Math.min(15000, 500 * 2 ** Math.min(this.attempts++, 5));
-        this.retry(delay);
+      socket.onclose = (event) => {
+        if (this.socket !== socket) return;
+        this.pause();
+        this.onStatus(false);
+        this.retry(`Realtime notifications disconnected (WebSocket code ${event.code}). Retrying.`);
       };
     }).catch(() => {
-      if (this.stopped || this.socket) return;
-      this.logDisconnect("Could not connect to realtime notifications. Retrying.");
-      this.retry(5000);
+      this.retry("Could not connect to realtime notifications. Retrying.");
     }).finally(() => {
       this.connecting = false;
     });
   }
 
-  private retry(delay: number) {
+  private retry(message: string) {
+    if (this.stopped || isOffline()) return;
+    if (!this.disconnected) this.log("error", message);
+    this.disconnected = true;
+    const delay = Math.min(60_000, 500 * 2 ** Math.min(this.attempts++, 7) * (1 + Math.random() * 0.2));
     this.retryTimer = setTimeout(() => {
       this.retryTimer = undefined;
       this.connect();
     }, delay);
   }
-
-  private logDisconnect(message: string) {
-    if (this.disconnected) return;
-    this.disconnected = true;
-    this.log("error", message);
-  }
-
-  private close(): void { this.socket?.close(); this.socket = undefined; }
 }

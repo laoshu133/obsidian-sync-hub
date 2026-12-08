@@ -22,7 +22,10 @@ export class VaultDocuments {
 
   async restore(path: string, storage: SyncStorage): Promise<void> {
     const snapshot = await storage.get(`document:${path}`);
-    if (!snapshot) return;
+    if (snapshot) this.restoreSnapshot(path, snapshot);
+  }
+
+  restoreSnapshot(path: string, snapshot: string): void {
     const doc = new LoroDoc();
     doc.import(decodeBase64(snapshot));
     this.documents.set(path, { doc, version: doc.oplogVersion(), initialized: true });

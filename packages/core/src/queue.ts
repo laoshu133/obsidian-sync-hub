@@ -27,12 +27,15 @@ export class Outbox {
 
   async acknowledge(eventIds: Iterable<string>): Promise<void> {
     const ids = new Set(eventIds);
-    this.events = this.events.filter((event) => !ids.has(event.eventId));
+    if (!ids.size) return;
+    const remaining = this.events.filter((event) => !ids.has(event.eventId));
+    if (remaining.length === this.events.length) return;
+    this.events = remaining;
     await this.persist();
   }
 
   private persist(): Promise<void> {
-    this.writing = this.writing.then(() => this.storage.save(this.events));
+    this.writing = this.writing.catch(() => undefined).then(() => this.storage.save(this.events));
     return this.writing;
   }
 }

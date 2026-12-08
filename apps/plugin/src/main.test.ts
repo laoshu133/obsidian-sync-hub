@@ -1,0 +1,125 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { TFile, type App, type PluginManifest } from "obsidian";
+import { VaultDocuments } from "@sync-hub/core/plugin";
+import type { StoredSyncEvent } from "@sync-hub/protocol";
+import SyncHubPlugin from "./main";
+
+function fixture() {
+  const plugin = new SyncHubPlugin({} as App, {} as PluginManifest);
+  const prepare = plugin as unknown as {
+    app: object;
+    reconciled: boolean;
+    syncCompleted: boolean;
+    http: ReturnType<typeof vi.fn>;
+    publishObsidianConfig: ReturnType<typeof vi.fn>;
+    reconcileLocalVault(): Promise<void>;
+    scheduleFile(file: TFile): void;
+    scheduleEditor(path: string, content: string): void;
+    captureText(path: string, content: string): Promise<boolean>;
+    applyRemote(event: StoredSyncEvent): Promise<void>;
+    documents: VaultDocuments;
+    uploadBlob: ReturnType<typeof vi.fn>;
+    enqueue: ReturnType<typeof vi.fn>;
+    realtime: { isConnected: boolean };
+    saveData: ReturnType<typeof vi.fn>;
+  };
+  return { plugin, prepare };
+}
+
+function file(path: string, mtime: number, size: number) {
+  return Object.assign(Object.create(TFile.prototype) as TFile, { path, stat: { ctime: 0, mtime, size } });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("filters unchanged text and binary files before reading them in reconciliation", async () => {
+  const { prepare } = fixture();
+  const note = file("note.md", 100, 3);
+  const attachment = file("image.png", 110, 3);
+  const read = vi.fn(async () => "abc");
+  const readBinary = vi.fn(async () => new Uint8Array([1, 2, 3]).buffer);
+  prepare.app = { vault: { configDir: ".obsidian", getFiles: () => [note, attachment], read, readBinary } };
+  prepare.reconciled = true;
+  prepare.uploadBlob = vi.fn(async () => {});
+  prepare.enqueue = vi.fn(async () => {});
+
+  await prepare.reconcileLocalVault();
+  await prepare.reconcileLocalVault();
+  expect(read).toHaveBeenCalledExactlyOnceWith(note);
+  expect(readBinary).toHaveBeenCalledExactlyOnceWith(attachment);
+  expect(prepare.uploadBlob).toHaveBeenCalledOnce();
+
+  note.stat.mtime++;
+  attachment.stat.size++;
+  await prepare.reconcileLocalVault();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(readBinary).toHaveBeenCalledTimes(2);
+  expect(prepare.uploadBlob).toHaveBeenCalledOnce();
+});
+
+it("keeps the pending editor change when Obsidian emits a save during the debounce", async () => {
+  vi.useFakeTimers();
+  const { prepare } = fixture();
+  const note = file("note.md", 100, 3);
+  prepare.app = { vault: { configDir: ".obsidian", getAbstractFileByPath: () => note, read: async () => "new" } };
+  prepare.reconciled = true;
+  prepare.captureText = vi.fn(async () => true);
+
+  prepare.scheduleEditor("note.md", "old");
+  await vi.advanceTimersByTimeAsync(500);
+  prepare.scheduleEditor("note.md", "new");
+  prepare.scheduleFile(note);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(prepare.captureText).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(prepare.captureText).toHaveBeenCalledWith("note.md", "new");
+  expect(prepare.captureText).not.toHaveBeenCalledWith("note.md", "old");
+});
+
+it("merges edits still waiting for the editor debounce before applying a remote update", async () => {
+  vi.useFakeTimers();
+  const { prepare } = fixture();
+  const note = file("note.md", 100, 4);
+  const modify = vi.fn(async (_file: TFile, _text: string) => {});
+  prepare.app = { vault: { configDir: ".obsidian", getAbstractFileByPath: () => note, modify },
+    workspace: { getLeavesOfType: () => [] } };
+  prepare.reconciled = true;
+  prepare.documents.observe(note.path, "base");
+  const replica = new VaultDocuments();
+  replica.restoreSnapshot(note.path, prepare.documents.snapshot(note.path)!);
+  replica.observe(note.path, "remote base");
+  const remote = replica.exportEvent({ eventId: "remote", deviceId: "remote", sequence: 1, path: note.path, operation: "upsert" })!;
+
+  prepare.scheduleEditor(note.path, "base local");
+  await prepare.applyRemote({ ...remote, cursor: 1, createdAt: "" });
+  expect(modify).toHaveBeenCalledExactlyOnceWith(note, "remote base local");
+});
+
+it("sends realtime status and keeps idle polls write-free while WS is connected", async () => {
+  vi.useFakeTimers();
+  const { plugin, prepare } = fixture();
+  plugin.settings = { ...plugin.settings, serverUrl: "https://example.test", vaultName: "vault", apiKey: "key", cursor: 2, cursorEventId: "stored" };
+  prepare.reconciled = true;
+  prepare.syncCompleted = true;
+  prepare.realtime = { isConnected: true };
+  prepare.saveData = vi.fn(async () => {});
+  prepare.publishObsidianConfig = vi.fn(async () => {});
+  const exchange = { status: 200, json: { accepted: [], duplicate: [], events: [], cursor: 2, cursorEventId: "stored", pollAfterMs: 5000 } };
+  prepare.http = vi.fn(async () => exchange);
+
+  await plugin.sync();
+  expect(JSON.parse(prepare.http.mock.calls[0]![2])).toMatchObject({ realtimeConnected: true, events: [] });
+  await vi.advanceTimersByTimeAsync(59_999);
+  expect(prepare.http).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(prepare.http).toHaveBeenCalledTimes(2);
+  expect(prepare.saveData).not.toHaveBeenCalled();
+
+  exchange.json.cursor++;
+  exchange.json.cursorEventId = "new";
+  await plugin.sync();
+  expect(prepare.saveData).toHaveBeenCalledOnce();
+});
