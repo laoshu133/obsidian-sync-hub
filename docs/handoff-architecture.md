@@ -45,7 +45,7 @@ Use one coherent `MainLayout` framework for the application. Do not create paral
 
 ## Local environment
 
-- Repository: `/Users/xiaomi/works/obsidian-loro-sync`.
+- Repository: `obsidian-sync-hub`.
 - Service: `http://172.16.33.3:3001/` (same app also listens on localhost:3001).
 - Current containers: `obsidian-sync-hub-app-1`, `obsidian-sync-hub-db-1`.
 - Docker command must be `/usr/local/bin/docker`. Docker Compose is unavailable in the current CLI; equivalent `docker run`/`network` commands were used.

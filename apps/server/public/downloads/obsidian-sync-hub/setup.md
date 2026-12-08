@@ -5,7 +5,7 @@ Use the base URL of the server that hosts this guide. You need the local vault f
 ## Install the plugin
 
 1. Open the requested folder as a vault in Obsidian. If needed, use **Open another vault → Open folder as vault**. Confirm the folder using `obsidian vault=<local-name> vault info=path` or the Obsidian vault switcher. Find the vault's configuration folder, normally `.obsidian`.
-2. Download `manifest.json`, `main.js`, and `styles.css` from `/downloads/obsidian-sync-hub/` on the server. Stage all three files in a temporary directory before copying them. Check that the manifest ID is `obsidian-sync-hub`.
+2. Download `manifest.json`, `main.js`, and `styles.css` from [GitHub Releases](https://github.com/laoshu133/obsidian-sync-hub/releases/latest/download/). Stage all three files in a temporary directory before copying them. Check that the manifest ID is `obsidian-sync-hub`.
 3. Copy the three files into `<local-vault>/.obsidian/plugins/obsidian-sync-hub/`, using the configured folder if it differs from `.obsidian`. Keep any existing `data.json` in place. Run `obsidian vault=<local-name> plugin:enable id=obsidian-sync-hub` for a new installation or `obsidian vault=<local-name> plugin:reload id=obsidian-sync-hub` for an already enabled plugin. If Obsidian has not discovered a new installation, reload the vault and try again. These actions are also available in Obsidian's **Community plugins** settings by enabling or toggling the plugin.
 
 ## Connect a vault
